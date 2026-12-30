@@ -1,0 +1,2765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover" />
+<title>Ertiga Drive OS — Head Unit</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --bg-2: #0d1424;
+    --surface: rgba(19, 28, 46, 0.86);
+    --surface-solid: #131c2e;
+    --surface-2: rgba(30, 42, 66, 0.72);
+    --dock-bg: rgba(11, 16, 28, 0.92);
+    --border: rgba(255, 255, 255, 0.10);
+    --border-strong: rgba(255, 255, 255, 0.18);
+    --text: #f3f6fb;
+    --text-dim: #9aa7bd;
+    --text-muted: #6e7d96;
+    --accent: #38bdf8;
+    --accent-2: #0ea5e9;
+    --accent-soft: rgba(56, 189, 248, 0.16);
+    --success: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --radius: 20px;
+    --radius-sm: 13px;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  body.theme-day {
+    --bg: #e7edf5;
+    --bg-2: #dbe4f0;
+    --surface: rgba(255, 255, 255, 0.90);
+    --surface-solid: #ffffff;
+    --surface-2: rgba(232, 239, 248, 0.92);
+    --dock-bg: rgba(247, 250, 253, 0.95);
+    --border: rgba(15, 23, 42, 0.10);
+    --border-strong: rgba(15, 23, 42, 0.18);
+    --text: #0f172a;
+    --text-dim: #475569;
+    --text-muted: #64748b;
+    --shadow: 0 10px 28px rgba(15, 23, 42, 0.10);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  input, textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.35;
+  }
+
+  /* Dynamic background glow matched to Ertiga paint */
+  .app-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    background:
+      radial-gradient(ellipse 70% 60% at 75% 18%, var(--accent-soft), transparent 65%),
+      radial-gradient(ellipse 55% 50% at 15% 88%, rgba(56, 189, 248, 0.08), transparent 65%),
+      linear-gradient(135deg, var(--bg) 0%, var(--bg-2) 100%);
+    overflow: hidden;
+  }
+
+  /* ================= DOCK LAYOUTS (CarPlay vs Android Auto) ================= */
+  .dock {
+    background: var(--dock-bg);
+    border-color: var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 20;
+    flex-shrink: 0;
+  }
+
+  /* CarPlay: Left Vertical Dock */
+  body.mode-carplay .app-shell {
+    flex-direction: row;
+  }
+  body.mode-carplay .dock {
+    width: 80px;
+    height: 100%;
+    flex-direction: column;
+    padding: 14px 8px;
+    border-right: 1px solid var(--border);
+  }
+  body.mode-carplay .dock-top,
+  body.mode-carplay .dock-nav,
+  body.mode-carplay .dock-bottom {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+
+  /* Android Auto Coolwalk: Bottom Horizontal Dock */
+  body.mode-auto .app-shell {
+    flex-direction: column-reverse;
+  }
+  body.mode-auto .dock {
+    width: 100%;
+    height: 66px;
+    flex-direction: row;
+    padding: 0 18px;
+    border-top: 1px solid var(--border);
+  }
+  body.mode-auto .dock-top,
+  body.mode-auto .dock-nav,
+  body.mode-auto .dock-bottom {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  body.mode-auto .dock-time-wrap {
+    text-align: right;
+  }
+  body.mode-auto .dock-status-dots {
+    flex-direction: row;
+  }
+
+  .dock-time {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .dock-date {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .dock-status-dots {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .status-pill-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .dot-ind {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text-muted);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform .15s ease, color .15s ease, background .15s ease;
+  }
+  .dot-ind.on {
+    color: var(--success);
+    background: rgba(34, 197, 94, 0.14);
+    border-color: rgba(34, 197, 94, 0.25);
+  }
+  .dot-ind.warn {
+    color: var(--warn);
+    background: rgba(245, 158, 11, 0.14);
+  }
+  .dot-ind svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .dock-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-dim);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: background .16s ease, color .16s ease, transform .12s ease, border-color .16s ease;
+  }
+  .dock-btn:active {
+    transform: scale(0.92);
+  }
+  .dock-btn:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .dock-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: rgba(56, 189, 248, 0.35);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  }
+  .dock-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+  .dock-btn.home-btn {
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+  }
+  .dock-btn.home-btn.active {
+    background: var(--accent);
+    color: #07101d;
+    border-color: var(--accent);
+  }
+
+  .dock-mini-label {
+    display: none;
+    font-size: 11px;
+    font-weight: 600;
+    margin-left: 4px;
+  }
+  body.mode-auto .dock-btn {
+    width: auto;
+    min-width: 46px;
+    height: 44px;
+    padding: 0 11px;
+    border-radius: 999px;
+  }
+  body.mode-auto .dock-mini-label {
+    display: inline;
+  }
+
+  /* ================= MAIN VIEWPORT ================= */
+  .main-area {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 14px;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  /* Compact top bar inside main area */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 36px;
+    flex-shrink: 0;
+  }
+  .topbar-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .paint-swatch-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255,255,255,0.55);
+    flex-shrink: 0;
+  }
+  .topbar-sub {
+    font-size: 12px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+
+  .chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s ease, border-color .15s ease, transform .12s ease;
+  }
+  .chip-btn:active { transform: scale(0.95); }
+  .chip-btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
+  .chip-btn.accent {
+    background: var(--accent-soft);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: var(--accent);
+  }
+  .chip-btn.on {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: rgba(34, 197, 94, 0.35);
+    color: var(--success);
+  }
+  .chip-btn svg { width: 14px; height: 14px; }
+
+  /* ================= PAGES ================= */
+  .page {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .page.active {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    animation: fadeIn .18s ease-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 14px;
+    min-width: 0;
+  }
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .card-title svg {
+    width: 16px;
+    height: 16px;
+    color: var(--accent);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: var(--surface-2);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .badge.ok { background: rgba(34,197,94,0.16); color: #4ade80; border-color: rgba(34,197,94,0.3); }
+  .badge.warn { background: rgba(245,158,11,0.16); color: #fbbf24; border-color: rgba(245,158,11,0.3); }
+  .badge.err { background: rgba(239,68,68,0.16); color: #f87171; border-color: rgba(239,68,68,0.3); }
+  .badge.accent { background: var(--accent-soft); color: var(--accent); border-color: rgba(56,189,248,0.32); }
+  .badge.cng { background: rgba(16,185,129,0.18); color: #34d399; border-color: rgba(16,185,129,0.38); }
+  body.theme-day .badge.ok { color: #15803d; }
+  body.theme-day .badge.warn { color: #b45309; }
+  body.theme-day .badge.cng { color: #047857; }
+
+  /* ================= DASHBOARD GRID ================= */
+  .dash-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+  }
+  body.mode-auto .dash-grid {
+    grid-template-columns: 1.45fr 1fr;
+  }
+  .dash-nav-card {
+    grid-row: 1 / span 2;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+    padding: 0;
+  }
+  .dash-map-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .dash-nav-overlay {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 14px;
+    background: linear-gradient(180deg, rgba(7,11,20,0.68) 0%, rgba(7,11,20,0.08) 45%, rgba(7,11,20,0.82) 100%);
+    color: #f8fafc;
+  }
+  body.theme-day .dash-nav-overlay {
+    background: linear-gradient(180deg, rgba(255,255,255,0.84) 0%, rgba(255,255,255,0.12) 45%, rgba(255,255,255,0.88) 100%);
+    color: #0f172a;
+  }
+  .speed-hero {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .speed-num {
+    font-size: 54px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+    font-variant-numeric: tabular-nums;
+  }
+  .speed-unit {
+    font-size: 13px;
+    font-weight: 700;
+    opacity: 0.8;
+    text-transform: uppercase;
+  }
+  .dash-ertiga-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    cursor: pointer;
+    overflow: hidden;
+    position: relative;
+    transition: border-color .15s ease, transform .12s ease;
+  }
+  .dash-ertiga-card:hover { border-color: var(--accent); }
+  .dash-car-stage {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 92px;
+    position: relative;
+  }
+  .dash-car-stage svg {
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+    max-height: 122px;
+    display: block;
+  }
+  .dash-media-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .media-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .album-art {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--accent) 0%, #1e293b 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+    position: relative;
+    overflow: hidden;
+  }
+  .album-art.lg {
+    width: 150px;
+    height: 150px;
+    border-radius: 24px;
+  }
+  .eq-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 22px;
+  }
+  .eq-bars span {
+    width: 4px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.92);
+    height: 6px;
+  }
+  .playing .eq-bars span:nth-child(1) { animation: eq 0.9s infinite ease-in-out; }
+  .playing .eq-bars span:nth-child(2) { animation: eq 0.7s infinite ease-in-out 0.15s; }
+  .playing .eq-bars span:nth-child(3) { animation: eq 1.0s infinite ease-in-out 0.3s; }
+  .playing .eq-bars span:nth-child(4) { animation: eq 0.8s infinite ease-in-out 0.45s; }
+  @keyframes eq {
+    0%, 100% { height: 6px; }
+    50% { height: 22px; }
+  }
+  .track-meta {
+    min-width: 0;
+    flex: 1;
+  }
+  .track-title {
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .track-artist {
+    font-size: 12px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .media-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .icon-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform .12s ease, background .15s ease;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+  .icon-btn.primary {
+    width: 48px;
+    height: 48px;
+    background: var(--accent);
+    color: #061221;
+    border-color: var(--accent);
+  }
+  .icon-btn svg { width: 19px; height: 19px; }
+
+  .quick-stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+  }
+  .mini-stat {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 6px 8px;
+    text-align: center;
+    min-width: 0;
+  }
+  .mini-stat-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .mini-stat-val {
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ================= GARAGE / THEME STUDIO ================= */
+  .garage-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+  }
+  .garage-stage {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+  }
+  .garage-hero-svg {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 155px;
+    padding: 6px 0;
+  }
+  .garage-hero-svg svg {
+    width: 100%;
+    max-width: 520px;
+    height: auto;
+    max-height: 220px;
+  }
+  .dash-nav-overlay .map-stat-pill {
+    background: rgba(0,0,0,0.46);
+    padding: 6px 10px;
+    border-radius: 11px;
+    text-align: center;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  body.theme-day .dash-nav-overlay .map-stat-pill {
+    background: rgba(255,255,255,0.82);
+    border-color: rgba(15,23,42,0.10);
+    color: #0f172a;
+  }
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .color-swatch {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 8px;
+    border-radius: 11px;
+    border: 1.5px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: left;
+    min-width: 0;
+    transition: border-color .14s ease, transform .12s ease;
+  }
+  .color-swatch:active { transform: scale(0.96); }
+  .color-swatch.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .color-chip {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    border: 2px solid rgba(255,255,255,0.45);
+    flex-shrink: 0;
+    box-shadow: inset 0 2px 4px rgba(255,255,255,0.35), inset 0 -2px 4px rgba(0,0,0,0.35);
+  }
+  .color-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.15;
+  }
+  .seg-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .seg-btn {
+    padding: 7px 11px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .14s ease;
+  }
+  .seg-btn.active {
+    background: var(--accent);
+    color: #061221;
+    border-color: var(--accent);
+  }
+  .spec-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+  .spec-item {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+  }
+  .spec-k { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+  .spec-v { font-size: 13px; font-weight: 700; margin-top: 2px; }
+
+  /* ================= TWO COLUMN PAGES ================= */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+  }
+  .nav-grid {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+  }
+  .radar-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 220px;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #08101e;
+  }
+  body.theme-day .radar-wrap { background: #e8f0fa; }
+  .radar-wrap canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Dialpad */
+  .dial-display {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 14px;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-align: center;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .dial-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .dial-key {
+    height: 46px;
+    border-radius: 13px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .1s ease, background .14s ease;
+  }
+  .dial-key:active { transform: scale(0.94); background: var(--accent-soft); }
+
+  /* Lists */
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    overflow-y: auto;
+    max-height: 100%;
+  }
+  .list-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 13px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+  .list-row-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .row-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .row-icon svg { width: 17px; height: 17px; }
+  .row-title {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row-sub {
+    font-size: 11px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Range sliders */
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--accent);
+    border: 2px solid #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    cursor: pointer;
+  }
+
+  /* Apps Grid */
+  .apps-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .search-input {
+    flex: 1;
+    min-width: 160px;
+    padding: 8px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .apps-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 10px;
+    overflow-y: auto;
+    padding: 2px;
+  }
+  .app-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    padding: 12px 6px;
+    border-radius: 17px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: transform .12s ease, border-color .15s ease;
+  }
+  .app-tile:active { transform: scale(0.94); }
+  .app-tile:hover { border-color: var(--accent); }
+  .app-tile img {
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+    object-fit: cover;
+  }
+  .app-icon-fallback {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 800;
+    font-size: 18px;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.28);
+  }
+  .app-icon-fallback svg { width: 24px; height: 24px; }
+  .app-name {
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(15, 23, 42, 0.94);
+    color: #f8fafc;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 999;
+    transition: opacity .2s ease, transform .2s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  body.mode-auto .toast {
+    bottom: 84px;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .btn-primary {
+    padding: 9px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #061221;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform .12s ease, filter .15s ease;
+  }
+  .btn-primary:active { transform: scale(0.95); }
+  .btn-primary.success {
+    background: var(--success);
+    border-color: var(--success);
+    color: #052e16;
+  }
+  .btn-primary.danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+  }
+  .btn-ghost {
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-ghost:active { transform: scale(0.95); }
+
+  /* Responsive compact screens */
+  @media (max-width: 760px) {
+    .dash-grid, .garage-grid, .two-col, .nav-grid {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto;
+    }
+    .dash-nav-card {
+      grid-row: auto;
+      min-height: 220px;
+    }
+    .color-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    body.mode-carplay .dock {
+      width: 64px;
+      padding: 10px 4px;
+    }
+  }
+</style>
+</head>
+<body class="mode-carplay theme-night">
+
+<div class="app-shell">
+  <!-- ================= DOCK (CarPlay vertical OR Android Auto horizontal) ================= -->
+  <aside class="dock" id="dock">
+    <div class="dock-top">
+      <div class="dock-time-wrap">
+        <div class="dock-time" id="dockTime">--:--</div>
+        <div class="dock-date" id="dockDate">ERTIGA OS</div>
+      </div>
+      <div class="dock-status-dots">
+        <div class="status-pill-row">
+          <button class="dot-ind" id="indWifi" title="Wi-Fi Status" onclick="switchPage('wifi')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+          </button>
+          <button class="dot-ind" id="indBt" title="Bluetooth Status" onclick="switchPage('phone')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg>
+          </button>
+          <button class="dot-ind" id="indGps" title="GPS Status" onclick="switchPage('nav')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="dock-nav">
+      <button class="dock-btn active" data-page="home" onclick="switchPage('home')" title="Dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+        <span class="dock-mini-label">Home</span>
+      </button>
+      <button class="dock-btn" data-page="nav" onclick="switchPage('nav')" title="Navigation & GPS">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+        <span class="dock-mini-label">GPS</span>
+      </button>
+      <button class="dock-btn" data-page="media" onclick="switchPage('media')" title="Music & Media">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <span class="dock-mini-label">Media</span>
+      </button>
+      <button class="dock-btn" data-page="phone" onclick="switchPage('phone')" title="Phone & Bluetooth">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <span class="dock-mini-label">Phone</span>
+      </button>
+      <button class="dock-btn" data-page="garage" onclick="switchPage('garage')" title="Ertiga Models & Colors">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
+        <span class="dock-mini-label">Ertiga</span>
+      </button>
+    </nav>
+
+    <div class="dock-bottom">
+      <button class="dock-btn" data-page="settings" onclick="switchPage('settings')" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button class="dock-btn home-btn" data-page="apps" onclick="switchPage('apps')" title="App Drawer">
+        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="4.5" height="4.5" rx="1.2"/><rect x="9.75" y="4" width="4.5" height="4.5" rx="1.2"/><rect x="15.5" y="4" width="4.5" height="4.5" rx="1.2"/><rect x="4" y="9.75" width="4.5" height="4.5" rx="1.2"/><rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1.2"/><rect x="15.5" y="9.75" width="4.5" height="4.5" rx="1.2"/><rect x="4" y="15.5" width="4.5" height="4.5" rx="1.2"/><rect x="9.75" y="15.5" width="4.5" height="4.5" rx="1.2"/><rect x="15.5" y="15.5" width="4.5" height="4.5" rx="1.2"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN CONTENT ================= -->
+  <main class="main-area">
+    <!-- Top Header Strip -->
+    <header class="topbar">
+      <div class="topbar-title-wrap">
+        <span class="brand-chip" onclick="switchPage('garage')" style="cursor:pointer;">
+          <span class="paint-swatch-dot" id="headerPaintDot"></span>
+          <span id="headerCarLabel">Maruti Suzuki Ertiga ZXi+ AT</span>
+        </span>
+        <span class="topbar-sub" id="headerEnvBadge">Live Cockpit</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="chip-btn" id="btnModeToggle" onclick="toggleUiMode()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="3"/><line x1="7" y1="4" x2="7" y2="20"/></svg>
+          <span id="uiModeLabel">CarPlay</span>
+        </button>
+        <button class="chip-btn" id="btnThemeToggle" onclick="cycleTheme()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span id="themeLabel">Night</span>
+        </button>
+        <button class="chip-btn" id="btnWifiTop" onclick="switchPage('wifi')">
+          <span id="topWifiText">Wi-Fi</span>
+        </button>
+        <button class="chip-btn" id="btnVolTop" onclick="nativeCall('toggleMute')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          <span id="topVolText">65%</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ============ PAGE 1: DASHBOARD ============ -->
+    <section class="page active" id="page-home">
+      <div class="dash-grid">
+        <!-- Hero GPS / Speedometer Card -->
+        <div class="card dash-nav-card">
+          <canvas id="dashMapCanvas" class="dash-map-canvas"></canvas>
+          <div class="dash-nav-overlay">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div>
+                <div class="badge accent" id="dashGpsBadge">GPS Ready</div>
+                <div style="font-size:12px;margin-top:6px;opacity:0.9;font-weight:600;" id="dashHeadingText">Heading N · 0°</div>
+                <div style="font-size:11px;opacity:0.75;font-variant-numeric:tabular-nums;" id="dashCoordsText">Acquiring satellites...</div>
+              </div>
+              <button class="btn-primary" onclick="launchNav('')" style="padding:8px 12px;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                Open Maps
+              </button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;">
+              <div class="speed-hero">
+                <span class="speed-num" id="dashSpeed">0</span>
+                <span class="speed-unit" id="dashSpeedUnit">km/h</span>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <div class="map-stat-pill">
+                  <div style="font-size:10px;opacity:0.72;font-weight:700;">TRIP</div>
+                  <div style="font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;" id="dashTrip">0.0 km</div>
+                </div>
+                <div class="map-stat-pill">
+                  <div style="font-size:10px;opacity:0.72;font-weight:700;">SATS</div>
+                  <div style="font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;" id="dashSats">0/0</div>
+                </div>
+                <div class="map-stat-pill">
+                  <div style="font-size:10px;opacity:0.72;font-weight:700;">ALT</div>
+                  <div style="font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;" id="dashAlt">0 m</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Ertiga Vehicle Card -->
+        <div class="card dash-ertiga-card" onclick="switchPage('garage')">
+          <div class="card-header" style="margin-bottom:4px;">
+            <div class="card-title" id="dashCarTitle">Ertiga ZXi+ AT</div>
+            <span class="badge accent" id="dashCarBadge">SMART HYBRID</span>
+          </div>
+          <div class="dash-car-stage" id="dashCarStage"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;">
+            <div>
+              <div style="font-size:12px;font-weight:700;" id="dashCarColorName">Prime Oxford Blue</div>
+              <div style="font-size:11px;color:var(--text-dim);" id="dashCarGenName">Gen 2 Facelift · 2022–2026</div>
+            </div>
+            <span class="badge">Customize →</span>
+          </div>
+        </div>
+
+        <!-- Media + Volume + Quick Status Card -->
+        <div class="card dash-media-card">
+          <div class="media-row" id="dashMediaRow">
+            <div class="album-art">
+              <div class="eq-bars"><span></span><span></span><span></span><span></span></div>
+            </div>
+            <div class="track-meta">
+              <div class="track-title" id="dashTrackTitle">Ready to Play</div>
+              <div class="track-artist" id="dashTrackArtist">Connect Bluetooth or open Spotify</div>
+            </div>
+            <div class="media-controls">
+              <button class="icon-btn" onclick="mediaPrev()" title="Previous">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+              </button>
+              <button class="icon-btn primary" onclick="mediaPlayPause()" title="Play/Pause">
+                <svg id="dashPlayIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              </button>
+              <button class="icon-btn" onclick="mediaNext()" title="Next">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 18h2V6h-2zm-11-6l8.5 6V6z" transform="scale(-1,1) translate(-24,0)"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="slider-row" style="padding:2px 2px;">
+            <span style="font-size:11px;color:var(--text-dim);font-weight:700;min-width:26px;">VOL</span>
+            <input type="range" id="dashVolSlider" min="0" max="100" value="65" oninput="setVolume(this.value)" />
+            <span style="font-size:11px;font-weight:700;min-width:32px;text-align:right;font-variant-numeric:tabular-nums;" id="dashVolPct">65%</span>
+          </div>
+
+          <div class="seg-row" style="justify-content:space-between;">
+            <button class="btn-ghost" style="flex:1;padding:6px 6px;font-size:11px;" onclick="nativeCall('launchQuickAction','spotify')">Spotify</button>
+            <button class="btn-ghost" style="flex:1;padding:6px 6px;font-size:11px;" onclick="nativeCall('launchQuickAction','ytmusic')">YT Music</button>
+            <button class="btn-ghost" style="flex:1;padding:6px 6px;font-size:11px;" onclick="nativeCall('launchQuickAction','radio')">FM Radio</button>
+            <button class="btn-ghost" style="flex:1;padding:6px 6px;font-size:11px;" onclick="switchPage('apps')">All Apps</button>
+          </div>
+
+          <div class="quick-stats-row">
+            <div class="mini-stat" style="cursor:pointer;" onclick="switchPage('wifi')">
+              <div class="mini-stat-label">Wi-Fi</div>
+              <div class="mini-stat-val" id="qsWifi">Off</div>
+            </div>
+            <div class="mini-stat" style="cursor:pointer;" onclick="switchPage('phone')">
+              <div class="mini-stat-label">Bluetooth</div>
+              <div class="mini-stat-val" id="qsBt">Off</div>
+            </div>
+            <div class="mini-stat" style="cursor:pointer;" onclick="switchPage('nav')">
+              <div class="mini-stat-label">GPS Fix</div>
+              <div class="mini-stat-val" id="qsGps">--</div>
+            </div>
+            <div class="mini-stat" style="cursor:pointer;" onclick="nativeCall('launchQuickAction','camera')">
+              <div class="mini-stat-label">Camera</div>
+              <div class="mini-stat-val">Rear / AUX</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAGE 2: NAVIGATION & LIVE GPS ============ -->
+    <section class="page" id="page-nav">
+      <div class="nav-grid">
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="card-header" style="margin-bottom:0;">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+              Live GPS Compass & Track Trail
+            </div>
+            <div style="display:flex;gap:6px;">
+              <span class="badge ok" id="navFixBadge">Searching</span>
+              <button class="btn-ghost" id="btnSimDrive" onclick="toggleDemoDrive()" style="padding:4px 9px;font-size:11px;display:none;">Simulate Drive</button>
+            </div>
+          </div>
+          <div class="radar-wrap">
+            <canvas id="radarCanvas"></canvas>
+          </div>
+          <div class="seg-row">
+            <button class="btn-primary" onclick="launchNav('')">Open Google Maps</button>
+            <button class="btn-ghost" onclick="launchNav('petrol pump CNG near me')">⛽ Fuel / CNG</button>
+            <button class="btn-ghost" onclick="launchNav('Maruti Suzuki service center near me')">🔧 Maruti Service</button>
+            <button class="btn-ghost" onclick="launchNav('hospital near me')">🏥 Hospital</button>
+            <button class="btn-ghost" onclick="launchNav('parking near me')">🅿 Parking</button>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+          <div>
+            <div class="card-header">
+              <div class="card-title">Telemetry & Trip Computer</div>
+              <button class="btn-ghost" onclick="resetTrip()" style="padding:5px 10px;font-size:11px;">Reset Trip</button>
+            </div>
+            <div style="display:flex;align-items:baseline;justify-content:center;gap:8px;padding:12px 0;background:var(--surface-2);border-radius:16px;border:1px solid var(--border);margin-bottom:10px;">
+              <span style="font-size:58px;font-weight:800;letter-spacing:-0.04em;font-variant-numeric:tabular-nums;" id="navSpeedBig">0</span>
+              <span style="font-size:14px;font-weight:700;color:var(--text-dim);" id="navSpeedUnit">KM/H</span>
+            </div>
+            <div class="spec-grid">
+              <div class="spec-item"><div class="spec-k">Trip Distance</div><div class="spec-v" id="navTripDist">0.00 km</div></div>
+              <div class="spec-item"><div class="spec-k">Max Speed</div><div class="spec-v" id="navMaxSpeed">0 km/h</div></div>
+              <div class="spec-item"><div class="spec-k">Avg Moving</div><div class="spec-v" id="navAvgSpeed">0 km/h</div></div>
+              <div class="spec-item"><div class="spec-k">Trip Time</div><div class="spec-v" id="navElapsed">00:00</div></div>
+              <div class="spec-item"><div class="spec-k">Latitude</div><div class="spec-v" id="navLat">--</div></div>
+              <div class="spec-item"><div class="spec-k">Longitude</div><div class="spec-v" id="navLon">--</div></div>
+              <div class="spec-item"><div class="spec-k">Satellites</div><div class="spec-v" id="navSats">0 used / 0 seen</div></div>
+              <div class="spec-item"><div class="spec-k">Accuracy / Alt</div><div class="spec-v" id="navAccAlt">-- / 0 m</div></div>
+            </div>
+          </div>
+          <div class="seg-row">
+            <button class="btn-ghost" style="flex:1;" onclick="nativeCall('openLocationSettings')">GPS Settings</button>
+            <button class="btn-ghost" style="flex:1;" onclick="nativeCall('requestPermissions')">Grant Permissions</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAGE 3: MEDIA PLAYER ============ -->
+    <section class="page" id="page-media">
+      <div class="two-col">
+        <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;">
+          <div class="album-art lg" id="mediaBigArt">
+            <div class="eq-bars" style="transform:scale(2.1);"><span></span><span></span><span></span><span></span></div>
+          </div>
+          <div>
+            <div style="font-size:21px;font-weight:800;" id="mediaTitle">Ready for Audio</div>
+            <div style="font-size:13px;color:var(--text-dim);margin-top:3px;" id="mediaArtist">Play Spotify, YouTube Music, or Bluetooth Audio</div>
+            <div style="margin-top:6px;"><span class="badge accent" id="mediaSourceBadge">HEAD UNIT AUDIO</span></div>
+          </div>
+          <div class="media-controls" style="gap:16px;">
+            <button class="icon-btn" style="width:52px;height:52px;" onclick="mediaPrev()">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button class="icon-btn primary" style="width:68px;height:68px;" onclick="mediaPlayPause()">
+              <svg id="mediaPlayIcon" viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <button class="icon-btn" style="width:52px;height:52px;" onclick="mediaNext()">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 18h2V6h-2zm-11-6l8.5 6V6z" transform="scale(-1,1) translate(-24,0)"/></svg>
+            </button>
+          </div>
+          <div style="width:100%;max-width:340px;">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);margin-bottom:5px;">
+              <span>Master Media Volume</span>
+              <span id="mediaVolLabel" style="font-weight:700;color:var(--text);">65%</span>
+            </div>
+            <div class="slider-row">
+              <button class="btn-ghost" style="padding:6px 10px;" onclick="nativeCall('toggleMute')">Mute</button>
+              <input type="range" id="volSlider" min="0" max="100" value="65" oninput="setVolume(this.value)" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card-header" style="margin-bottom:0;">
+            <div class="card-title">Audio Sources & Quick Launch</div>
+            <button class="btn-ghost" style="padding:5px 10px;font-size:11px;" onclick="nativeCall('openMediaListenerSettings')">Enable Track Sync</button>
+          </div>
+          <div class="list">
+            <div class="list-row" style="cursor:pointer;" onclick="nativeCall('launchQuickAction','spotify')">
+              <div class="list-row-left">
+                <div class="row-icon" style="background:rgba(34,197,94,0.18);color:#22c55e;">♪</div>
+                <div><div class="row-title">Spotify / Music App</div><div class="row-sub">Auto-opens your installed music player</div></div>
+              </div>
+              <span class="badge ok">Launch</span>
+            </div>
+            <div class="list-row" style="cursor:pointer;" onclick="nativeCall('launchQuickAction','ytmusic')">
+              <div class="list-row-left">
+                <div class="row-icon" style="background:rgba(239,68,68,0.18);color:#ef4444;">▶</div>
+                <div><div class="row-title">YouTube Music</div><div class="row-sub">Playlists, podcasts & highway mixes</div></div>
+              </div>
+              <span class="badge">Launch</span>
+            </div>
+            <div class="list-row" style="cursor:pointer;" onclick="nativeCall('launchQuickAction','radio')">
+              <div class="list-row-left">
+                <div class="row-icon" style="background:rgba(245,158,11,0.18);color:#f59e0b;">FM</div>
+                <div><div class="row-title">FM / AM Radio</div><div class="row-sub">Native head unit tuner app</div></div>
+              </div>
+              <span class="badge">Launch</span>
+            </div>
+            <div class="list-row" style="cursor:pointer;" onclick="switchPage('phone')">
+              <div class="list-row-left">
+                <div class="row-icon">BT</div>
+                <div><div class="row-title">Bluetooth Audio (A2DP)</div><div class="row-sub" id="mediaBtSub">Check connected phone</div></div>
+              </div>
+              <span class="badge accent" id="mediaBtBadge">Status</span>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--text-dim);padding:9px 11px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
+            Tip: Tap <b>Enable Track Sync</b> once in Android settings so live song titles and artist names from Spotify / YT Music appear automatically on your dashboard.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAGE 4: PHONE & BLUETOOTH ============ -->
+    <section class="page" id="page-phone">
+      <div class="two-col">
+        <div class="card" style="display:flex;flex-direction:column;">
+          <div class="card-header">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg>
+              Bluetooth Manager
+            </div>
+            <span class="badge" id="btStateBadge">OFF</span>
+          </div>
+          <div class="list-row" style="margin-bottom:10px;">
+            <div class="list-row-left">
+              <div class="row-icon">BT</div>
+              <div>
+                <div class="row-title" id="btHeadline">Bluetooth Not Connected</div>
+                <div class="row-sub" id="btSub">Pair your phone for hands-free calls & A2DP music</div>
+              </div>
+            </div>
+            <button class="btn-primary" onclick="nativeCall('toggleBluetooth')" id="btnBtToggle">Toggle</button>
+          </div>
+          <div class="seg-row" style="margin-bottom:10px;">
+            <button class="btn-ghost" style="flex:1;" onclick="nativeCall('openBluetoothSettings')">Pair / Manage Devices</button>
+            <button class="btn-ghost" onclick="nativeCall('requestPermissions')">Permissions</button>
+          </div>
+          <div style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;">Paired Devices</div>
+          <div class="list" id="btDeviceList"></div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <div class="card-header">
+              <div class="card-title">Quick Dialer</div>
+              <button class="btn-ghost" style="padding:4px 9px;font-size:11px;" onclick="clearDial()">Clear</button>
+            </div>
+            <div class="dial-display" id="dialDisplay">+91</div>
+            <div class="dial-grid">
+              <button class="dial-key" onclick="dialTap('1')">1</button>
+              <button class="dial-key" onclick="dialTap('2')">2</button>
+              <button class="dial-key" onclick="dialTap('3')">3</button>
+              <button class="dial-key" onclick="dialTap('4')">4</button>
+              <button class="dial-key" onclick="dialTap('5')">5</button>
+              <button class="dial-key" onclick="dialTap('6')">6</button>
+              <button class="dial-key" onclick="dialTap('7')">7</button>
+              <button class="dial-key" onclick="dialTap('8')">8</button>
+              <button class="dial-key" onclick="dialTap('9')">9</button>
+              <button class="dial-key" onclick="dialTap('*')">*</button>
+              <button class="dial-key" onclick="dialTap('0')">0</button>
+              <button class="dial-key" onclick="dialTap('#')">#</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px;">
+              <button class="btn-primary success" style="flex:1;height:44px;font-size:14px;" onclick="placeDialCall()">Call Number</button>
+              <button class="btn-ghost" style="width:64px;height:44px;" onclick="dialBackspace()">⌫</button>
+            </div>
+          </div>
+          <div class="seg-row" style="margin-top:10px;">
+            <button class="btn-ghost" style="flex:1;" onclick="nativeCall('dialNumber','18001021800')">Maruti Helpline</button>
+            <button class="btn-ghost" style="flex:1;" onclick="nativeCall('dialNumber','112')">Emergency 112</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAGE 5: WI-FI & CONNECTIVITY ============ -->
+    <section class="page" id="page-wifi">
+      <div class="two-col">
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="card-header" style="margin-bottom:0;">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+              Wi-Fi Connection
+            </div>
+            <span class="badge" id="wifiStateBadge">Checking</span>
+          </div>
+          <div class="list-row">
+            <div class="list-row-left">
+              <div class="row-icon">Wi</div>
+              <div>
+                <div class="row-title" id="wifiSsidTitle">Not Connected</div>
+                <div class="row-sub" id="wifiSsidSub">Connect to phone hotspot or home Wi-Fi</div>
+              </div>
+            </div>
+            <button class="btn-primary" onclick="nativeCall('toggleWifi')">Wi-Fi Panel</button>
+          </div>
+          <div class="spec-grid">
+            <div class="spec-item"><div class="spec-k">Signal Strength</div><div class="spec-v" id="wifiRssi">-- dBm</div></div>
+            <div class="spec-item"><div class="spec-k">Link Speed</div><div class="spec-v" id="wifiSpeed">-- Mbps</div></div>
+            <div class="spec-item"><div class="spec-k">Band / Freq</div><div class="spec-v" id="wifiFreq">-- GHz</div></div>
+            <div class="spec-item"><div class="spec-k">IP Address</div><div class="spec-v" id="wifiIp">--</div></div>
+          </div>
+          <div class="seg-row">
+            <button class="btn-ghost" style="flex:1;" onclick="nativeCall('scanWifi')">Scan Networks</button>
+            <button class="btn-ghost" style="flex:1;" onclick="nativeCall('openWifiSettings')">Wi-Fi Settings</button>
+            <button class="btn-ghost" style="flex:1;" onclick="nativeCall('openHotspotSettings')">Hotspot</button>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;">
+          <div class="card-header">
+            <div class="card-title">Nearby Wi-Fi Networks</div>
+            <span class="badge" id="wifiCountBadge">0 found</span>
+          </div>
+          <div class="list" id="wifiList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAGE 6: ERTIGA GARAGE (ALL MODELS & COLORS) ============ -->
+    <section class="page" id="page-garage">
+      <div class="garage-grid">
+        <div class="card garage-stage">
+          <div class="card-header" style="margin-bottom:4px;">
+            <div>
+              <div class="card-title" style="font-size:16px;" id="garageCarTitle">Maruti Suzuki Ertiga ZXi+ AT</div>
+              <div style="font-size:12px;color:var(--text-dim);" id="garageCarSubtitle">Gen 2 Facelift (2022–2026) · K15C Smart Hybrid</div>
+            </div>
+            <span class="badge accent" id="garageFuelBadge">PETROL</span>
+          </div>
+          <div class="garage-hero-svg" id="garageCarStage"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:13px;font-weight:700;" id="garageColorLabel">Pearl Metallic Oxford Blue</div>
+              <div style="font-size:11px;color:var(--text-dim);" id="garageColorFinish">Pearl Metallic · All Variants</div>
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
+              <input type="checkbox" id="chkSyncAccent" checked onchange="toggleSyncAccent(this.checked)" />
+              Sync UI Accent to Car Paint
+            </label>
+          </div>
+          <div class="spec-grid" style="margin-top:10px;grid-template-columns:repeat(4,1fr);" id="garageSpecGrid"></div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;">
+          <div>
+            <div style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">1. Select Ertiga Model / Generation</div>
+            <div class="seg-row" id="genButtons"></div>
+          </div>
+          <div>
+            <div style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">2. Select Variant / Trim</div>
+            <div class="seg-row" id="variantButtons"></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.05em;">3. Official Ertiga Colors (16 Paints)</span>
+              <span class="badge" id="colorGroupBadge">All Models</span>
+            </div>
+            <div class="color-grid" id="colorSwatches"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAGE 7: APP DRAWER ============ -->
+    <section class="page" id="page-apps">
+      <div class="apps-toolbar">
+        <input class="search-input" id="appSearch" type="text" placeholder="Search apps on head unit..." oninput="renderApps()" />
+        <div class="seg-row" id="appCatRow"></div>
+        <button class="btn-ghost" onclick="refreshApps()">Refresh</button>
+      </div>
+      <div class="apps-grid" id="appsGrid"></div>
+    </section>
+
+    <!-- ============ PAGE 8: SETTINGS & DIAGNOSTICS ============ -->
+    <section class="page" id="page-settings">
+      <div class="two-col">
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card-header" style="margin-bottom:0;">
+            <div class="card-title">Display & Head Unit Experience</div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--text-dim);margin-bottom:5px;font-weight:700;">Interface Layout Style</div>
+            <div class="seg-row">
+              <button class="seg-btn" id="setModeCarplay" onclick="setUiMode('carplay')">Apple CarPlay Style (Left Dock)</button>
+              <button class="seg-btn" id="setModeAuto" onclick="setUiMode('auto')">Android Auto Coolwalk (Bottom Dock)</button>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--text-dim);margin-bottom:5px;font-weight:700;">Theme Appearance</div>
+            <div class="seg-row">
+              <button class="seg-btn" id="setThemeNight" onclick="setThemeMode('night')">Night (Dark)</button>
+              <button class="seg-btn" id="setThemeDay" onclick="setThemeMode('day')">Day (Light)</button>
+              <button class="seg-btn" id="setThemeAuto" onclick="setThemeMode('auto')">Auto Sun/Night</button>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--text-dim);margin-bottom:5px;font-weight:700;">Speed Unit</div>
+            <div class="seg-row">
+              <button class="seg-btn" id="setUnitKmh" onclick="setSpeedUnit('kmh')">KM/H (India)</button>
+              <button class="seg-btn" id="setUnitMph" onclick="setSpeedUnit('mph')">MPH</button>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);margin-bottom:5px;font-weight:700;">
+              <span>Screen Brightness</span>
+              <span id="brightLabel" style="color:var(--text);">85%</span>
+            </div>
+            <div class="slider-row">
+              <input type="range" id="brightSlider" min="10" max="100" value="85" oninput="setBrightness(this.value)" />
+            </div>
+          </div>
+          <div class="seg-row">
+            <button class="btn-primary" style="flex:1;" onclick="nativeCall('openHomeLauncherSettings')">Set as Default Car Launcher</button>
+            <button class="btn-ghost" onclick="nativeCall('openSystemSettings')">Android Settings</button>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="card-header" style="margin-bottom:0;">
+            <div class="card-title">Hardware & Permissions Health</div>
+            <button class="btn-primary" style="padding:5px 10px;font-size:11px;" onclick="nativeCall('requestPermissions')">Grant All</button>
+          </div>
+          <div class="list" id="healthList"></div>
+          <div style="font-size:11px;color:var(--text-dim);padding:9px 11px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);" id="deviceInfoBox">
+            Ertiga Drive OS v1.0.0 · Hardware-Accelerated Zero-Lag Engine
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ================= MARUTI SUZUKI ERTIGA COMPLETE DATABASE =================
+const ERTIGA_COLORS = [
+  // Current Gen 2 Facelift (2022–2026) Official 7 Colors
+  { id: 'oxford_blue', name: 'Prime Oxford Blue', hex: '#183673', light: '#3b64b5', dark: '#0c1c3e', accent: '#60a5fa', finish: 'Pearl Metallic · Current', gen: 'current' },
+  { id: 'auburn_red', name: 'Auburn Red', hex: '#7a1f28', light: '#b33845', dark: '#450e14', accent: '#fb7185', finish: 'Pearl Metallic · Current', gen: 'current' },
+  { id: 'arctic_white', name: 'Pearl Arctic White', hex: '#eef1f4', light: '#ffffff', dark: '#bcc4cf', accent: '#38bdf8', finish: 'Pearl · Current', gen: 'current' },
+  { id: 'splendid_silver', name: 'Splendid Silver', hex: '#a7aeb7', light: '#dce2ea', dark: '#6d7580', accent: '#93c5fd', finish: 'Metallic · Current', gen: 'current' },
+  { id: 'magma_grey', name: 'Magma Grey', hex: '#52575e', light: '#7d858f', dark: '#2c3036', accent: '#38bdf8', finish: 'Metallic · Current', gen: 'current' },
+  { id: 'dignity_brown', name: 'Dignity Brown', hex: '#523228', light: '#825344', dark: '#2d1a14', accent: '#fbbf24', finish: 'Pearl Metallic · Current', gen: 'current' },
+  { id: 'bluish_black', name: 'Bluish Black', hex: '#151c27', light: '#364459', dark: '#080b10', accent: '#38bdf8', finish: 'Pearl Metallic · VXi+/ZXi+', gen: 'current' },
+  // Classic & Heritage Ertiga Colors (Gen 1, Gen 1 Facelift & Gen 2 Pre-Facelift)
+  { id: 'silky_silver', name: 'Silky Silver', hex: '#c0c5cb', light: '#ebeef2', dark: '#848b94', accent: '#60a5fa', finish: 'Metallic · Classic', gen: 'classic' },
+  { id: 'radiant_red', name: 'Radiant Red', hex: '#9c1c23', light: '#d63e46', dark: '#5c0c10', accent: '#f87171', finish: 'Metallic · Classic', gen: 'classic' },
+  { id: 'blazing_red', name: 'Blazing Red', hex: '#ad2429', light: '#e04c51', dark: '#661114', accent: '#fb7185', finish: 'Metallic · Classic', gen: 'classic' },
+  { id: 'serene_blue', name: 'Serene Blue', hex: '#597ea1', light: '#8cb0d1', dark: '#324a61', accent: '#7dd3fc', finish: 'Metallic · Gen 1', gen: 'classic' },
+  { id: 'granite_grey', name: 'Granite Grey', hex: '#5c6166', light: '#889099', dark: '#33363b', accent: '#94a3b8', finish: 'Metallic · Gen 1', gen: 'classic' },
+  { id: 'dusky_brown', name: 'Dusky Brown', hex: '#5c4338', light: '#8d6c5d', dark: '#33231d', accent: '#f59e0b', finish: 'Metallic · Gen 1', gen: 'classic' },
+  { id: 'ecru_beige', name: 'Ecru Beige', hex: '#c9bc9c', light: '#eae1ca', dark: '#8f8368', accent: '#f59e0b', finish: 'Metallic · Gen 1', gen: 'classic' },
+  { id: 'firebrick_red', name: 'Firebrick Red', hex: '#7c2324', light: '#b34244', dark: '#421011', accent: '#f87171', finish: 'Metallic · Gen 1', gen: 'classic' },
+  { id: 'superior_white', name: 'Superior White', hex: '#e9ebe8', light: '#ffffff', dark: '#b8bcb6', accent: '#38bdf8', finish: 'Solid · Gen 1 / Tour M', gen: 'classic' }
+];
+
+const ERTIGA_GENS = [
+  {
+    id: 'gen2_fl',
+    name: 'Gen 2 Facelift',
+    years: '2022–2026',
+    subtitle: 'K15C 1.5L Smart Hybrid / S-CNG',
+    length: '4395 mm',
+    wheelbase: '2740 mm',
+    tyre: '185/65 R15',
+    variants: [
+      { id: 'lxi_o', name: 'LXi (O) MT', fuel: 'PETROL', engine: '1.5L K15C SH', power: '102 bhp', torque: '136.8 Nm', gear: '5MT', mileage: '20.51 km/l', wheel: 'steel', fog: false, chrome: false, roofRail: false },
+      { id: 'vxi_o', name: 'VXi (O) MT', fuel: 'PETROL', engine: '1.5L K15C SH', power: '102 bhp', torque: '136.8 Nm', gear: '5MT', mileage: '20.51 km/l', wheel: 'cover', fog: false, chrome: false, roofRail: false },
+      { id: 'vxi_at', name: 'VXi AT', fuel: 'PETROL', engine: '1.5L K15C SH', power: '102 bhp', torque: '136.8 Nm', gear: '6AT', mileage: '20.30 km/l', wheel: 'cover', fog: false, chrome: false, roofRail: false },
+      { id: 'vxi_cng', name: 'VXi (O) CNG', fuel: 'S-CNG', engine: '1.5L K15C CNG', power: '87 bhp', torque: '121.5 Nm', gear: '5MT', mileage: '26.11 km/kg', wheel: 'cover', fog: false, chrome: false, roofRail: false },
+      { id: 'zxi_o', name: 'ZXi (O) MT', fuel: 'PETROL', engine: '1.5L K15C SH', power: '102 bhp', torque: '136.8 Nm', gear: '5MT', mileage: '20.51 km/l', wheel: 'alloy2t', fog: false, chrome: true, roofRail: true },
+      { id: 'zxi_at', name: 'ZXi AT', fuel: 'PETROL', engine: '1.5L K15C SH', power: '102 bhp', torque: '136.8 Nm', gear: '6AT', mileage: '20.30 km/l', wheel: 'alloy2t', fog: false, chrome: true, roofRail: true },
+      { id: 'zxi_cng', name: 'ZXi (O) CNG', fuel: 'S-CNG', engine: '1.5L K15C CNG', power: '87 bhp', torque: '121.5 Nm', gear: '5MT', mileage: '26.11 km/kg', wheel: 'alloy2t', fog: false, chrome: true, roofRail: true },
+      { id: 'zxi_p_mt', name: 'ZXi+ MT', fuel: 'PETROL', engine: '1.5L K15C SH', power: '102 bhp', torque: '136.8 Nm', gear: '5MT', mileage: '20.51 km/l', wheel: 'alloy2t', fog: true, chrome: true, roofRail: true },
+      { id: 'zxi_p_at', name: 'ZXi+ AT', fuel: 'PETROL', engine: '1.5L K15C SH', power: '102 bhp', torque: '136.8 Nm', gear: '6AT', mileage: '20.30 km/l', wheel: 'alloy2t', fog: true, chrome: true, roofRail: true }
+    ]
+  },
+  {
+    id: 'tour_m',
+    name: 'Tour M',
+    years: 'Commercial',
+    subtitle: 'Fleet / Taxi · Speed Limited 80 km/h',
+    length: '4395 mm',
+    wheelbase: '2740 mm',
+    tyre: '185/65 R15',
+    variants: [
+      { id: 'tm_pet', name: 'Tour M Petrol', fuel: 'TOUR M', engine: '1.5L K15C', power: '102 bhp', torque: '136.8 Nm', gear: '5MT', mileage: '20.30 km/l', wheel: 'steel', fog: false, chrome: false, roofRail: false },
+      { id: 'tm_cng', name: 'Tour M S-CNG', fuel: 'S-CNG', engine: '1.5L K15C CNG', power: '87 bhp', torque: '121.5 Nm', gear: '5MT', mileage: '26.08 km/kg', wheel: 'steel', fog: false, chrome: false, roofRail: false }
+    ]
+  },
+  {
+    id: 'gen2_pre',
+    name: 'Gen 2',
+    years: '2018–2022',
+    subtitle: 'K15B Petrol & DDiS 200/225 Diesel',
+    length: '4395 mm',
+    wheelbase: '2740 mm',
+    tyre: '185/65 R15',
+    variants: [
+      { id: 'g2_lxi', name: 'LXi', fuel: 'PETROL', engine: '1.5L K15B SHVS', power: '103 bhp', torque: '138 Nm', gear: '5MT', mileage: '19.01 km/l', wheel: 'steel', fog: false, chrome: false, roofRail: false },
+      { id: 'g2_vxi', name: 'VXi', fuel: 'PETROL', engine: '1.5L K15B SHVS', power: '103 bhp', torque: '138 Nm', gear: '5MT', mileage: '19.01 km/l', wheel: 'cover', fog: false, chrome: false, roofRail: false },
+      { id: 'g2_vxi_at', name: 'VXi AT', fuel: 'PETROL', engine: '1.5L K15B SHVS', power: '103 bhp', torque: '138 Nm', gear: '4AT', mileage: '17.99 km/l', wheel: 'cover', fog: false, chrome: false, roofRail: false },
+      { id: 'g2_vxi_cng', name: 'VXi CNG', fuel: 'S-CNG', engine: '1.5L K15B CNG', power: '91 bhp', torque: '122 Nm', gear: '5MT', mileage: '26.08 km/kg', wheel: 'cover', fog: false, chrome: false, roofRail: false },
+      { id: 'g2_zxi', name: 'ZXi', fuel: 'PETROL', engine: '1.5L K15B SHVS', power: '103 bhp', torque: '138 Nm', gear: '5MT', mileage: '19.01 km/l', wheel: 'alloy', fog: true, chrome: true, roofRail: false },
+      { id: 'g2_zxip', name: 'ZXi+', fuel: 'PETROL', engine: '1.5L K15B SHVS', power: '103 bhp', torque: '138 Nm', gear: '5MT', mileage: '19.01 km/l', wheel: 'alloy', fog: true, chrome: true, roofRail: true },
+      { id: 'g2_vdi', name: 'VDi DDiS', fuel: 'DIESEL', engine: '1.3L/1.5L DDiS', power: '94 bhp', torque: '225 Nm', gear: '6MT', mileage: '24.20 km/l', wheel: 'cover', fog: false, chrome: false, roofRail: false },
+      { id: 'g2_zdi', name: 'ZDi DDiS', fuel: 'DIESEL', engine: '1.3L/1.5L DDiS', power: '94 bhp', torque: '225 Nm', gear: '6MT', mileage: '24.20 km/l', wheel: 'alloy', fog: true, chrome: true, roofRail: false },
+      { id: 'g2_zdip', name: 'ZDi+ DDiS', fuel: 'DIESEL', engine: '1.3L/1.5L DDiS', power: '94 bhp', torque: '225 Nm', gear: '6MT', mileage: '24.20 km/l', wheel: 'alloy', fog: true, chrome: true, roofRail: true }
+    ]
+  },
+  {
+    id: 'gen1_fl',
+    name: 'Gen 1 Facelift',
+    years: '2015–2018',
+    subtitle: 'K14B 1.4L Petrol & SHVS Diesel',
+    length: '4296 mm',
+    wheelbase: '2740 mm',
+    tyre: '185/65 R15',
+    variants: [
+      { id: 'g1f_lxi', name: 'LXi', fuel: 'PETROL', engine: '1.4L K14B', power: '91 bhp', torque: '130 Nm', gear: '5MT', mileage: '17.50 km/l', wheel: 'steel', fog: false, chrome: false, roofRail: false },
+      { id: 'g1f_vxi', name: 'VXi', fuel: 'PETROL', engine: '1.4L K14B', power: '91 bhp', torque: '130 Nm', gear: '5MT', mileage: '17.50 km/l', wheel: 'cover', fog: true, chrome: false, roofRail: false },
+      { id: 'g1f_vxi_at', name: 'VXi AT', fuel: 'PETROL', engine: '1.4L K14B', power: '91 bhp', torque: '130 Nm', gear: '4AT', mileage: '17.03 km/l', wheel: 'cover', fog: true, chrome: false, roofRail: false },
+      { id: 'g1f_vxi_cng', name: 'VXi CNG', fuel: 'S-CNG', engine: '1.4L K14B CNG', power: '80 bhp', torque: '110 Nm', gear: '5MT', mileage: '22.80 km/kg', wheel: 'cover', fog: true, chrome: false, roofRail: false },
+      { id: 'g1f_zxi', name: 'ZXi', fuel: 'PETROL', engine: '1.4L K14B', power: '91 bhp', torque: '130 Nm', gear: '5MT', mileage: '17.50 km/l', wheel: 'alloy', fog: true, chrome: true, roofRail: false },
+      { id: 'g1f_zxip', name: 'ZXi+', fuel: 'PETROL', engine: '1.4L K14B', power: '91 bhp', torque: '130 Nm', gear: '5MT', mileage: '17.50 km/l', wheel: 'alloy', fog: true, chrome: true, roofRail: false },
+      { id: 'g1f_vdi', name: 'VDi SHVS', fuel: 'DIESEL', engine: '1.3L DDiS 200', power: '89 bhp', torque: '200 Nm', gear: '5MT', mileage: '24.52 km/l', wheel: 'cover', fog: true, chrome: false, roofRail: false },
+      { id: 'g1f_zdi', name: 'ZDi SHVS', fuel: 'DIESEL', engine: '1.3L DDiS 200', power: '89 bhp', torque: '200 Nm', gear: '5MT', mileage: '24.52 km/l', wheel: 'alloy', fog: true, chrome: true, roofRail: false },
+      { id: 'g1f_zdip', name: 'ZDi+ SHVS', fuel: 'DIESEL', engine: '1.3L DDiS 200', power: '89 bhp', torque: '200 Nm', gear: '5MT', mileage: '24.52 km/l', wheel: 'alloy', fog: true, chrome: true, roofRail: false }
+    ]
+  },
+  {
+    id: 'gen1',
+    name: 'Gen 1 Original',
+    years: '2012–2015',
+    subtitle: 'First-Gen LUV · K14B & DDiS 1.3L',
+    length: '4265 mm',
+    wheelbase: '2740 mm',
+    tyre: '185/65 R15',
+    variants: [
+      { id: 'g1_lxi', name: 'LXi', fuel: 'PETROL', engine: '1.4L K14B', power: '94 bhp', torque: '130 Nm', gear: '5MT', mileage: '16.02 km/l', wheel: 'steel', fog: false, chrome: false, roofRail: false },
+      { id: 'g1_lxi_cng', name: 'LXi CNG', fuel: 'S-CNG', engine: '1.4L K14B CNG', power: '81 bhp', torque: '110 Nm', gear: '5MT', mileage: '22.80 km/kg', wheel: 'steel', fog: false, chrome: false, roofRail: false },
+      { id: 'g1_vxi', name: 'VXi', fuel: 'PETROL', engine: '1.4L K14B', power: '94 bhp', torque: '130 Nm', gear: '5MT', mileage: '16.02 km/l', wheel: 'cover', fog: false, chrome: false, roofRail: false },
+      { id: 'g1_zxi', name: 'ZXi', fuel: 'PETROL', engine: '1.4L K14B', power: '94 bhp', torque: '130 Nm', gear: '5MT', mileage: '16.02 km/l', wheel: 'alloy', fog: true, chrome: false, roofRail: false },
+      { id: 'g1_ldi', name: 'LDi', fuel: 'DIESEL', engine: '1.3L DDiS', power: '89 bhp', torque: '200 Nm', gear: '5MT', mileage: '20.77 km/l', wheel: 'steel', fog: false, chrome: false, roofRail: false },
+      { id: 'g1_vdi', name: 'VDi', fuel: 'DIESEL', engine: '1.3L DDiS', power: '89 bhp', torque: '200 Nm', gear: '5MT', mileage: '20.77 km/l', wheel: 'cover', fog: false, chrome: false, roofRail: false },
+      { id: 'g1_zdi', name: 'ZDi', fuel: 'DIESEL', engine: '1.3L DDiS', power: '89 bhp', torque: '200 Nm', gear: '5MT', mileage: '20.77 km/l', wheel: 'alloy', fog: true, chrome: false, roofRail: false }
+    ]
+  }
+];
+
+// ================= APP STATE & PERSISTENCE =================
+const isNative = typeof window.ErtigaNative === 'object' && window.ErtigaNative !== null;
+
+const defaultPrefs = {
+  genId: 'gen2_fl',
+  variantId: 'zxi_p_at',
+  colorId: 'oxford_blue',
+  uiMode: 'carplay', // 'carplay' | 'auto'
+  themeMode: 'night', // 'night' | 'day' | 'auto'
+  syncAccent: true,
+  speedUnit: 'kmh' // 'kmh' | 'mph'
+};
+
+let prefs = loadPrefs();
+let currentPage = 'home';
+let dialText = '';
+let selectedAppCat = 'All';
+let nativeApps = [];
+let trackTrail = []; // [{x,y}] normalized breadcrumb path
+let demoDriveActive = false;
+let demoTimer = null;
+let demoAngle = 0;
+
+let sysState = {
+  isNative: isNative,
+  androidVersion: 'Preview',
+  sdkInt: 0,
+  deviceModel: 'Browser Simulator',
+  permissions: { location: true, bluetooth: true, mediaListener: false },
+  wifi: {
+    enabled: true, connected: true, ssid: 'Ertiga-5G-Hotspot', rssi: -52, bars: 4,
+    linkSpeed: 433, frequency: 5220, ip: '192.168.43.104',
+    nearby: [
+      { ssid: 'Ertiga-5G-Hotspot', rssi: -52, level: 4, freq: 5220, secured: true },
+      { ssid: 'JioFiber-Home', rssi: -64, level: 3, freq: 2437, secured: true },
+      { ssid: 'Airtel_Xstream_5G', rssi: -71, level: 2, freq: 5180, secured: true },
+      { ssid: 'Arena_Guest_WiFi', rssi: -78, level: 2, freq: 2412, secured: false }
+    ]
+  },
+  bluetooth: {
+    supported: true, enabled: true, connected: true, connectedName: "Driver's Phone",
+    paired: [
+      { name: "Driver's Phone", address: 'A4:5E:60:11:22:33', connected: true, type: 'Phone' },
+      { name: 'OBD2 ELM327 Scanner', address: '00:1D:A5:68:98:8B', connected: false, type: 'Device' },
+      { name: 'Passenger Phone', address: 'DC:A9:04:44:55:66', connected: false, type: 'Phone' }
+    ]
+  },
+  gps: {
+    enabled: true, hasFix: true, lat: 28.613939, lon: 77.209021, altitude: 216,
+    speedKmh: 0, bearing: 42, accuracy: 4, provider: 'gps', satsTotal: 14, satsUsed: 11,
+    tripDistanceKm: 12.4, tripMaxSpeedKmh: 68, tripAvgSpeedKmh: 38, tripElapsedSec: 1180
+  },
+  audio: {
+    volume: 10, maxVolume: 15, volumePct: 67, musicActive: false,
+    title: 'Highway Cruising Mix', artist: 'Demo Audio · Connect BT/Spotify',
+    album: 'Ertiga Drive OS', app: 'spotify', isPlaying: false
+  },
+  brightnessPct: 85
+};
+
+const demoApps = [
+  { packageName: 'maps', label: 'Google Maps', category: 'Navigation', bg: '#16a34a', glyph: 'M' },
+  { packageName: 'waze', label: 'Waze', category: 'Navigation', bg: '#0ea5e9', glyph: 'W' },
+  { packageName: 'spotify', label: 'Spotify', category: 'Media', bg: '#1db954', glyph: 'S' },
+  { packageName: 'ytmusic', label: 'YT Music', category: 'Media', bg: '#dc2626', glyph: '♪' },
+  { packageName: 'youtube', label: 'YouTube', category: 'Media', bg: '#ef4444', glyph: '▶' },
+  { packageName: 'radio', label: 'FM Radio', category: 'Media', bg: '#d97706', glyph: 'FM' },
+  { packageName: 'phone', label: 'Phone', category: 'Comms', bg: '#10b981', glyph: '☎' },
+  { packageName: 'bluetooth', label: 'Bluetooth', category: 'Comms', bg: '#2563eb', glyph: 'BT' },
+  { packageName: 'wifi', label: 'Wi-Fi', category: 'System', bg: '#0284c7', glyph: 'Wi' },
+  { packageName: 'camera', label: 'Rear Cam', category: 'Vehicle', bg: '#475569', glyph: '◉' },
+  { packageName: 'garage', label: 'Ertiga Theme', category: 'Vehicle', bg: '#183673', glyph: 'E' },
+  { packageName: 'settings', label: 'Settings', category: 'System', bg: '#64748b', glyph: '⚙' }
+];
+
+function loadPrefs() {
+  try {
+    let raw = '';
+    if (isNative && window.ErtigaNative.loadPref) {
+      raw = window.ErtigaNative.loadPref('config');
+    }
+    if (!raw) raw = localStorage.getItem('ertiga_os_prefs') || '';
+    if (raw) {
+      return Object.assign({}, defaultPrefs, JSON.parse(raw));
+    }
+  } catch (e) {}
+  return Object.assign({}, defaultPrefs);
+}
+
+function savePrefs() {
+  try {
+    const raw = JSON.stringify(prefs);
+    localStorage.setItem('ertiga_os_prefs', raw);
+    if (isNative && window.ErtigaNative.savePref) {
+      window.ErtigaNative.savePref('config', raw);
+    }
+  } catch (e) {}
+}
+
+function getGen() { return ERTIGA_GENS.find(g => g.id === prefs.genId) || ERTIGA_GENS[0]; }
+function getVariant() {
+  const g = getGen();
+  return g.variants.find(v => v.id === prefs.variantId) || g.variants[0];
+}
+function getColor() { return ERTIGA_COLORS.find(c => c.id === prefs.colorId) || ERTIGA_COLORS[0]; }
+
+// ================= DYNAMIC LAYERED SVG ERTIGA RENDERER =================
+function buildErtigaSvg(gen, variant, color, uid) {
+  const isGen1 = gen.id === 'gen1' || gen.id === 'gen1_fl';
+  const isGen2Fl = gen.id === 'gen2_fl';
+  const isTour = gen.id === 'tour_m';
+  const isDarkPaint = ['oxford_blue', 'auburn_red', 'bluish_black', 'dignity_brown', 'magma_grey', 'granite_grey', 'dusky_brown', 'firebrick_red'].includes(color.id);
+
+  // Body shape subtly reflects Gen 1 (compact rounded) vs Gen 2 (longer sculpted floating-roof MPV)
+  const bodyPath = isGen1
+    ? 'M 68 158 C 66 135 72 117 98 110 L 146 100 L 208 62 C 224 53 248 51 275 51 L 415 53 C 438 54 456 64 468 92 L 478 118 C 483 130 484 148 480 158 Z'
+    : 'M 54 158 C 52 132 60 112 90 105 L 148 97 L 210 58 C 228 49 252 48 282 48 L 430 50 C 455 51 472 62 483 90 L 494 122 C 498 136 497 150 492 158 Z';
+
+  // Window beltline & floating roof D-pillar blackout for Gen 2
+  const winPath = isGen1
+    ? 'M 157 98 L 215 65 C 229 58 248 57 272 57 L 412 59 C 430 60 444 68 452 94 L 455 100 Z'
+    : 'M 159 95 L 217 61 C 232 54 252 53 278 53 L 431 55 C 450 56 463 66 471 92 L 474 96 L 159 98 Z';
+
+  // Wheel centers
+  const fwX = isGen1 ? 142 : 138;
+  const rwX = isGen1 ? 404 : 418;
+  const wY = 158;
+
+  function renderWheel(cx, cy, style) {
+    let spokes = '';
+    if (style === 'alloy2t') {
+      // Machined two-tone ZXi / ZXi+ alloy
+      for (let i = 0; i < 5; i++) {
+        const a = i * 72;
+        spokes += `<g transform="rotate(${a} ${cx} ${cy})">
+          <path d="M ${cx - 4} ${cy - 6} L ${cx - 9} ${cy - 23} L ${cx - 1} ${cy - 24} L ${cx + 2} ${cy - 6} Z" fill="#e5edf7"/>
+          <path d="M ${cx + 4} ${cy - 6} L ${cx + 10} ${cy - 21} L ${cx + 4} ${cy - 23} L ${cx + 1} ${cy - 6} Z" fill="#9fb0c7"/>
+        </g>`;
+      }
+      return `<g>
+        <circle cx="${cx}" cy="${cy}" r="33" fill="#14181f"/>
+        <circle cx="${cx}" cy="${cy}" r="30" fill="#1f252e" stroke="#303846" stroke-width="1.5"/>
+        <circle cx="${cx}" cy="${cy}" r="24" fill="#151b26"/>
+        <circle cx="${cx}" cy="${cy}" r="23" fill="none" stroke="#dce5f0" stroke-width="2.2"/>
+        ${spokes}
+        <circle cx="${cx}" cy="${cy}" r="6.5" fill="#2c3545" stroke="#d9e2ec" stroke-width="1.5"/>
+      </g>`;
+    } else if (style === 'alloy') {
+      // Classic silver multi-spoke alloy
+      for (let i = 0; i < 7; i++) {
+        const a = i * (360 / 7);
+        spokes += `<rect x="${cx - 2.2}" y="${cy - 23}" width="4.4" height="19" rx="2" fill="#d8e0e8" transform="rotate(${a} ${cx} ${cy})"/>`;
+      }
+      return `<g>
+        <circle cx="${cx}" cy="${cy}" r="33" fill="#14181f"/>
+        <circle cx="${cx}" cy="${cy}" r="24" fill="#1f2733" stroke="#cbd5e1" stroke-width="2.2"/>
+        ${spokes}
+        <circle cx="${cx}" cy="${cy}" r="6" fill="#94a3b8"/>
+      </g>`;
+    } else if (style === 'cover') {
+      // Full wheel cover (VXi / VDi)
+      for (let i = 0; i < 8; i++) {
+        const a = i * 45;
+        spokes += `<rect x="${cx - 2.8}" y="${cy - 22}" width="5.6" height="18" rx="2.5" fill="#b8c1cc" transform="rotate(${a} ${cx} ${cy})"/>`;
+      }
+      return `<g>
+        <circle cx="${cx}" cy="${cy}" r="33" fill="#14181f"/>
+        <circle cx="${cx}" cy="${cy}" r="24" fill="#8b949e" stroke="#cbd5e1" stroke-width="1.6"/>
+        <circle cx="${cx}" cy="${cy}" r="18" fill="#6e7681"/>
+        ${spokes}
+        <circle cx="${cx}" cy="${cy}" r="6.5" fill="#cfd6de"/>
+      </g>`;
+    }
+    // Steel wheel (LXi / LDi / Tour M)
+    return `<g>
+      <circle cx="${cx}" cy="${cy}" r="33" fill="#14181f"/>
+      <circle cx="${cx}" cy="${cy}" r="24" fill="#2c313a" stroke="#474f5c" stroke-width="2"/>
+      <circle cx="${cx}" cy="${cy}" r="14" fill="#1f242b"/>
+      <circle cx="${cx}" cy="${cy}" r="6.5" fill="#9aa4b2"/>
+    </g>`;
+  }
+
+  const badgeText = variant.fuel === 'S-CNG' ? 'S-CNG' : (isTour ? 'TOUR M' : (isGen2Fl ? 'SMART HYBRID' : variant.fuel));
+  const badgeColor = variant.fuel === 'S-CNG' ? '#10b981' : (isTour ? '#f59e0b' : color.accent);
+  const handleFill = variant.chrome ? '#e2e8f0' : color.dark;
+  const trimStroke = isDarkPaint ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.20)';
+
+  return `<svg viewBox="0 0 540 212" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Maruti Suzuki Ertiga">
+    <defs>
+      <linearGradient id="paint-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${color.light}"/>
+        <stop offset="32%" stop-color="${color.hex}"/>
+        <stop offset="72%" stop-color="${color.hex}"/>
+        <stop offset="100%" stop-color="${color.dark}"/>
+      </linearGradient>
+      <linearGradient id="glass-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#334b6b"/>
+        <stop offset="55%" stop-color="#111b2b"/>
+        <stop offset="100%" stop-color="#090e18"/>
+      </linearGradient>
+      <radialGradient id="floor-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="${color.accent}" stop-opacity="0.34"/>
+        <stop offset="65%" stop-color="${color.accent}" stop-opacity="0.06"/>
+        <stop offset="100%" stop-color="${color.accent}" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="gloss-${uid}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#fff" stop-opacity="0"/>
+        <stop offset="30%" stop-color="#fff" stop-opacity="0.38"/>
+        <stop offset="65%" stop-color="#fff" stop-opacity="0.12"/>
+        <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="head-${uid}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#e0f2fe"/>
+        <stop offset="100%" stop-color="#38bdf8"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Ambient Showroom Floor Glow -->
+    <ellipse cx="272" cy="189" rx="238" ry="19" fill="url(#floor-${uid})"/>
+    <!-- Tire Contact Shadow -->
+    <ellipse cx="272" cy="188" rx="212" ry="10" fill="rgba(0,0,0,0.52)"/>
+
+    <!-- Roof rails (ZXi/ZXi+/ZDi+ on Gen 2) -->
+    ${variant.roofRail ? `<path d="M 232 50 Q 325 44 432 49" fill="none" stroke="#94a3b8" stroke-width="3.5" stroke-linecap="round"/>` : ''}
+    <!-- Roof spoiler (Gen 2) -->
+    ${!isGen1 ? `<path d="M 432 50 L 456 50 L 451 56 L 434 55 Z" fill="${color.light}"/>` : ''}
+    <!-- Shark fin / short antenna -->
+    <path d="M 412 50 L 420 42 L 424 50 Z" fill="${color.dark}"/>
+
+    <!-- Main Ertiga Body -->
+    <path d="${bodyPath}" fill="url(#paint-${uid})" stroke="${trimStroke}" stroke-width="1.2"/>
+
+    <!-- Sculpted Side Character Crease -->
+    <path d="M 96 122 Q 250 118 468 106" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2"/>
+    <path d="M 176 144 Q 290 142 384 140" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="2.5"/>
+    <!-- Lower Rocker Cladding Line -->
+    <path d="M ${fwX + 35} 156 L ${rwX - 35} 156" stroke="rgba(0,0,0,0.35)" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- Paint Reflection Ribbon -->
+    <path d="M 105 104 L 460 96 L 454 114 L 105 117 Z" fill="url(#gloss-${uid})"/>
+
+    <!-- Greenhouse Glass -->
+    <path d="${winPath}" fill="url(#glass-${uid})"/>
+    <!-- Glass Sky Highlight -->
+    <path d="M 218 63 L 432 57 L 438 66 L 204 74 Z" fill="rgba(255,255,255,0.12)"/>
+
+    <!-- B-pillar, C-pillar & Gen 2 Floating Roof D-pillar -->
+    <path d="M 262 54 L 258 98 L 270 98 L 274 54 Z" fill="#101723"/>
+    <path d="M 358 55 L 354 97 L 365 97 L 369 55 Z" fill="#101723"/>
+    ${!isGen1 ? `<path d="M 442 56 L 452 96 L 474 96 L 462 64 Z" fill="#0d131d"/>` : ''}
+    <!-- Chrome Window Beltline on ZXi/ZXi+ -->
+    ${variant.chrome ? `<path d="M 159 98 L 474 96" stroke="#dbe3ee" stroke-width="2.3" stroke-linecap="round"/>` : ''}
+
+    <!-- Door Seam Lines -->
+    <path d="M 262 98 L 260 155" stroke="rgba(0,0,0,0.30)" stroke-width="1.2"/>
+    <path d="M 358 97 L 354 152" stroke="rgba(0,0,0,0.30)" stroke-width="1.2"/>
+    <path d="M 178 100 L 178 153" stroke="rgba(0,0,0,0.22)" stroke-width="1"/>
+
+    <!-- Door Handles (Chrome on ZXi / Body-colored otherwise) -->
+    <rect x="236" y="109" width="20" height="5" rx="2.5" fill="${handleFill}" stroke="rgba(0,0,0,0.25)" stroke-width="0.6"/>
+    <rect x="331" y="107" width="20" height="5" rx="2.5" fill="${handleFill}" stroke="rgba(0,0,0,0.25)" stroke-width="0.6"/>
+
+    <!-- Wing Mirror (ORVM) with LED Turn Indicator -->
+    <path d="M 178 96 L 194 94 C 199 94 202 100 198 104 L 182 104 Z" fill="${color.hex}" stroke="${trimStroke}" stroke-width="0.9"/>
+    <rect x="183" y="99" width="12" height="2" rx="1" fill="#fde68a"/>
+
+    <!-- Projector Headlamp + DRL -->
+    <path d="${isGen1
+      ? 'M 64 114 L 104 109 L 100 124 L 62 126 Z'
+      : 'M 58 112 L 108 104 L 101 120 L 56 123 Z'}" fill="url(#head-${uid})"/>
+    <!-- Subtle Headlight Halo -->
+    <ellipse cx="62" cy="118" rx="14" ry="8" fill="#bae6fd" fill-opacity="0.18"/>
+
+    <!-- Front Grille Accent -->
+    <path d="M 54 128 L 76 128 L 72 142 L 54 142 Z" fill="#131922"/>
+    <line x1="55" y1="133" x2="74" y2="133" stroke="${variant.chrome || isGen2Fl ? '#e2e8f0' : '#64748b'}" stroke-width="1.8"/>
+
+    <!-- Fog Lamp Housing (ZXi+ / ZXi Gen2 Pre / ZDi) -->
+    ${variant.fog ? `<circle cx="71" cy="149" r="5" fill="#111827" stroke="#94a3b8" stroke-width="1"/><circle cx="71" cy="149" r="2.7" fill="#fef3c7"/>` : ''}
+
+    <!-- Tail Lamp (3D L-shape on Gen 2, upright classic on Gen 1) -->
+    ${isGen1
+      ? `<path d="M 465 98 L 481 98 L 484 129 L 468 128 Z" fill="#dc2626"/>`
+      : `<path d="M 468 96 L 486 96 L 491 126 L 474 126 L 474 112 L 462 112 Z" fill="#ef4444"/>
+         <path d="M 472 99 L 483 99 L 486 122 L 477 122" fill="none" stroke="#fca5a5" stroke-width="1.6"/>`}
+
+    <!-- Wheel Arches -->
+    <path d="M ${fwX - 38} 159 A 38 38 0 0 1 ${fwX + 38} 159" fill="#0b0f17"/>
+    <path d="M ${rwX - 38} 159 A 38 38 0 0 1 ${rwX + 38} 159" fill="#0b0f17"/>
+
+    <!-- Front & Rear Wheels -->
+    ${renderWheel(fwX, wY, variant.wheel)}
+    ${renderWheel(rwX, wY, variant.wheel)}
+
+    <!-- Clean Rear Door Edition Badge (Zero Wheel Arch Overlap) -->
+    <g transform="translate(274,126)">
+      <rect x="0" y="0" width="72" height="15" rx="7.5" fill="rgba(7,11,20,0.78)" stroke="${badgeColor}" stroke-width="1"/>
+      <text x="36" y="10.4" fill="#f8fafc" font-size="7.5" font-weight="700" text-anchor="middle" font-family="sans-serif" letter-spacing="0.4">${badgeText}</text>
+    </g>
+  </svg>`;
+}
+
+// ================= UI RENDERING FUNCTIONS =================
+function updateThemeAndAccent() {
+  const color = getColor();
+  let effective = prefs.themeMode;
+  if (effective === 'auto') {
+    const h = new Date().getHours();
+    effective = (h >= 6 && h < 18) ? 'day' : 'night';
+  }
+  document.body.classList.toggle('theme-day', effective === 'day');
+  document.body.classList.toggle('theme-night', effective !== 'day');
+  document.body.classList.toggle('mode-carplay', prefs.uiMode === 'carplay');
+  document.body.classList.toggle('mode-auto', prefs.uiMode !== 'carplay');
+
+  const accent = prefs.syncAccent ? color.accent : '#38bdf8';
+  document.documentElement.style.setProperty('--accent', accent);
+  document.documentElement.style.setProperty('--accent-soft', hexToRgba(accent, 0.18));
+
+  el('uiModeLabel').textContent = prefs.uiMode === 'carplay' ? 'CarPlay' : 'Android Auto';
+  el('themeLabel').textContent = prefs.themeMode === 'auto' ? 'Auto' : (effective === 'day' ? 'Day' : 'Night');
+
+  // Settings active pills
+  toggleClass('setModeCarplay', 'active', prefs.uiMode === 'carplay');
+  toggleClass('setModeAuto', 'active', prefs.uiMode === 'auto');
+  toggleClass('setThemeNight', 'active', prefs.themeMode === 'night');
+  toggleClass('setThemeDay', 'active', prefs.themeMode === 'day');
+  toggleClass('setThemeAuto', 'active', prefs.themeMode === 'auto');
+  toggleClass('setUnitKmh', 'active', prefs.speedUnit === 'kmh');
+  toggleClass('setUnitMph', 'active', prefs.speedUnit === 'mph');
+}
+
+function renderCarEverywhere() {
+  const gen = getGen();
+  const variant = getVariant();
+  const color = getColor();
+
+  // Header
+  el('headerCarLabel').textContent = `Maruti Suzuki Ertiga ${variant.name}`;
+  el('headerPaintDot').style.background = color.hex;
+  el('headerEnvBadge').textContent = isNative ? `Android ${sysState.androidVersion} · Connected` : 'Interactive Preview Mode';
+
+  // Dashboard card
+  el('dashCarTitle').textContent = `Ertiga ${variant.name}`;
+  el('dashCarBadge').textContent = variant.fuel === 'S-CNG' ? 'S-CNG' : (gen.id === 'tour_m' ? 'TOUR M' : (gen.id === 'gen2_fl' ? 'SMART HYBRID' : variant.fuel));
+  el('dashCarBadge').className = 'badge ' + (variant.fuel === 'S-CNG' ? 'cng' : 'accent');
+  el('dashCarStage').innerHTML = buildErtigaSvg(gen, variant, color, 'dash');
+  el('dashCarColorName').textContent = color.name;
+  el('dashCarGenName').textContent = `${gen.name} · ${gen.years} · ${variant.gear}`;
+
+  // Garage page
+  el('garageCarTitle').textContent = `Maruti Suzuki Ertiga ${variant.name}`;
+  el('garageCarSubtitle').textContent = `${gen.name} (${gen.years}) · ${gen.subtitle}`;
+  el('garageFuelBadge').textContent = variant.fuel;
+  el('garageFuelBadge').className = 'badge ' + (variant.fuel === 'S-CNG' ? 'cng' : 'accent');
+  el('garageCarStage').innerHTML = buildErtigaSvg(gen, variant, color, 'garage');
+  el('garageColorLabel').textContent = color.name;
+  el('garageColorFinish').textContent = color.finish;
+  el('chkSyncAccent').checked = !!prefs.syncAccent;
+
+  // Spec grid
+  const specs = [
+    ['Engine', variant.engine],
+    ['Max Power', variant.power],
+    ['Peak Torque', variant.torque],
+    ['Transmission', variant.gear],
+    ['ARAI Mileage', variant.mileage],
+    ['Length', gen.length],
+    ['Wheelbase', gen.wheelbase],
+    ['Tyre Size', gen.tyre]
+  ];
+  el('garageSpecGrid').innerHTML = specs.map(([k, v]) =>
+    `<div class="spec-item"><div class="spec-k">${k}</div><div class="spec-v">${v}</div></div>`
+  ).join('');
+
+  // Generation buttons
+  el('genButtons').innerHTML = ERTIGA_GENS.map(g =>
+    `<button class="seg-btn ${g.id === gen.id ? 'active' : ''}" onclick="selectGen('${g.id}')">${g.name} <span style="opacity:.7;font-size:10px;">${g.years}</span></button>`
+  ).join('');
+
+  // Variant buttons
+  el('variantButtons').innerHTML = gen.variants.map(v =>
+    `<button class="seg-btn ${v.id === variant.id ? 'active' : ''}" onclick="selectVariant('${v.id}')">${v.name}</button>`
+  ).join('');
+
+  // Color swatches
+  el('colorSwatches').innerHTML = ERTIGA_COLORS.map(c =>
+    `<button class="color-swatch ${c.id === color.id ? 'active' : ''}" onclick="selectColor('${c.id}')" title="${c.name} (${c.finish})">
+      <span class="color-chip" style="background:linear-gradient(145deg, ${c.light}, ${c.hex} 55%, ${c.dark});"></span>
+      <span class="color-label">${c.name}</span>
+    </button>`
+  ).join('');
+}
+
+function renderSystemState() {
+  const s = sysState;
+  const wifi = s.wifi || {};
+  const bt = s.bluetooth || {};
+  const gps = s.gps || {};
+  const aud = s.audio || {};
+  const perms = s.permissions || {};
+
+  // Dock & Topbar indicators
+  toggleClass('indWifi', 'on', !!wifi.connected);
+  toggleClass('indBt', 'on', !!bt.connected);
+  toggleClass('indBt', 'warn', !bt.connected && !!bt.enabled);
+  toggleClass('indGps', 'on', !!gps.hasFix);
+  toggleClass('indGps', 'warn', !gps.hasFix && !!gps.enabled);
+
+  el('topWifiText').textContent = wifi.connected ? (wifi.ssid || 'Wi-Fi').slice(0, 14) : (wifi.enabled ? 'Wi-Fi On' : 'Wi-Fi Off');
+  el('topVolText').textContent = `${aud.volumePct || 0}%`;
+
+  // Speed conversion
+  const mult = prefs.speedUnit === 'mph' ? 0.621371 : 1;
+  const uLabel = prefs.speedUnit === 'mph' ? 'mph' : 'km/h';
+  const spd = Math.round((gps.speedKmh || 0) * mult);
+  const maxSpd = Math.round((gps.tripMaxSpeedKmh || 0) * mult);
+  const avgSpd = Math.round((gps.tripAvgSpeedKmh || 0) * mult);
+  const dist = ((gps.tripDistanceKm || 0) * mult).toFixed(2);
+  const distShort = ((gps.tripDistanceKm || 0) * mult).toFixed(1);
+  const compass = degToCompass(gps.bearing || 0);
+
+  // Dashboard GPS & Stats
+  el('dashSpeed').textContent = spd;
+  el('dashSpeedUnit').textContent = uLabel;
+  el('dashTrip').textContent = `${distShort} ${prefs.speedUnit === 'mph' ? 'mi' : 'km'}`;
+  el('dashSats').textContent = `${gps.satsUsed || 0}/${gps.satsTotal || 0}`;
+  el('dashAlt').textContent = `${gps.altitude || 0} m`;
+  el('dashHeadingText').textContent = `Heading ${compass} · ${gps.bearing || 0}°`;
+  el('dashGpsBadge').textContent = gps.hasFix ? `GPS Locked · ±${gps.accuracy || 0}m` : (gps.enabled ? 'Searching GPS...' : 'GPS Disabled');
+  el('dashGpsBadge').className = 'badge ' + (gps.hasFix ? 'ok' : (gps.enabled ? 'warn' : 'err'));
+  el('dashCoordsText').textContent = gps.hasFix
+    ? `${Number(gps.lat).toFixed(5)}, ${Number(gps.lon).toFixed(5)}`
+    : (perms.location ? 'Move outdoors for clear satellite lock' : 'Grant Location permission for GPS');
+
+  // Quick stats
+  el('qsWifi').textContent = wifi.connected ? `${wifi.bars || 0}/4 Bars` : (wifi.enabled ? 'Idle' : 'Off');
+  el('qsBt').textContent = bt.connected ? (bt.connectedName || 'Paired').slice(0, 12) : (bt.enabled ? 'On' : 'Off');
+  el('qsGps').textContent = gps.hasFix ? `${gps.satsUsed || 0} Sats` : (gps.enabled ? 'Wait' : 'Off');
+
+  // Nav page
+  el('navSpeedBig').textContent = spd;
+  el('navSpeedUnit').textContent = uLabel.toUpperCase();
+  el('navFixBadge').textContent = gps.hasFix ? `Fixed (${gps.provider || 'gps'})` : (gps.enabled ? 'Searching' : 'Disabled');
+  el('navFixBadge').className = 'badge ' + (gps.hasFix ? 'ok' : (gps.enabled ? 'warn' : 'err'));
+  el('navTripDist').textContent = `${dist} ${prefs.speedUnit === 'mph' ? 'mi' : 'km'}`;
+  el('navMaxSpeed').textContent = `${maxSpd} ${uLabel}`;
+  el('navAvgSpeed').textContent = `${avgSpd} ${uLabel}`;
+  el('navElapsed').textContent = formatDuration(gps.tripElapsedSec || 0);
+  el('navLat').textContent = gps.hasFix ? Number(gps.lat).toFixed(6) : '--';
+  el('navLon').textContent = gps.hasFix ? Number(gps.lon).toFixed(6) : '--';
+  el('navSats').textContent = `${gps.satsUsed || 0} used / ${gps.satsTotal || 0} seen`;
+  el('navAccAlt').textContent = `${gps.accuracy || 0} m / ${gps.altitude || 0} m`;
+  if (!isNative) el('btnSimDrive').style.display = 'inline-flex';
+
+  // Media
+  const title = aud.title || (aud.isPlaying ? 'Playing Audio' : 'Ready to Play');
+  const artist = aud.artist || (bt.connected ? `BT Audio · ${bt.connectedName}` : 'Connect Bluetooth or open Spotify');
+  el('dashTrackTitle').textContent = title;
+  el('dashTrackArtist').textContent = artist;
+  el('mediaTitle').textContent = title;
+  el('mediaArtist').textContent = artist;
+  el('mediaSourceBadge').textContent = aud.app ? aud.app.split('.').pop().toUpperCase() : 'HEAD UNIT AUDIO';
+  toggleClass('dashMediaRow', 'playing', !!aud.isPlaying);
+  toggleClass('mediaBigArt', 'playing', !!aud.isPlaying);
+  const pausePath = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+  const playPath = '<path d="M8 5v14l11-7z"/>';
+  el('dashPlayIcon').innerHTML = aud.isPlaying ? pausePath : playPath;
+  el('mediaPlayIcon').innerHTML = aud.isPlaying ? pausePath : playPath;
+  el('volSlider').value = aud.volumePct || 0;
+  el('mediaVolLabel').textContent = `${aud.volumePct || 0}%`;
+  if (el('dashVolSlider')) el('dashVolSlider').value = aud.volumePct || 0;
+  if (el('dashVolPct')) el('dashVolPct').textContent = `${aud.volumePct || 0}%`;
+  el('mediaBtSub').textContent = bt.connected ? `Connected to ${bt.connectedName}` : 'No Bluetooth device connected';
+  el('mediaBtBadge').textContent = bt.connected ? 'Connected' : (bt.enabled ? 'Ready' : 'Off');
+  el('mediaBtBadge').className = 'badge ' + (bt.connected ? 'ok' : (bt.enabled ? 'accent' : ''));
+
+  // Bluetooth page
+  el('btStateBadge').textContent = bt.connected ? 'CONNECTED' : (bt.enabled ? 'ON' : 'OFF');
+  el('btStateBadge').className = 'badge ' + (bt.connected ? 'ok' : (bt.enabled ? 'accent' : 'err'));
+  el('btHeadline').textContent = bt.connected ? (bt.connectedName || 'Connected Device') : (bt.enabled ? 'Ready to Connect' : 'Bluetooth Turned Off');
+  el('btSub').textContent = bt.connected ? 'Hands-free & Media Audio Ready' : (perms.bluetooth ? 'Tap Pair / Manage Devices to connect your phone' : 'Grant Bluetooth permission to list paired phones');
+  const paired = bt.paired || [];
+  el('btDeviceList').innerHTML = paired.length
+    ? paired.map(d => `<div class="list-row">
+        <div class="list-row-left">
+          <div class="row-icon" style="${d.connected ? 'background:rgba(34,197,94,0.18);color:#22c55e;' : ''}">${d.type === 'Phone' ? '📱' : '◈'}</div>
+          <div><div class="row-title">${esc(d.name)}</div><div class="row-sub">${esc(d.type)} · ${esc(d.address)}</div></div>
+        </div>
+        <button class="badge ${d.connected ? 'ok' : ''}" style="cursor:pointer;" onclick="nativeCall('openBluetoothSettings')">${d.connected ? 'Connected' : 'Paired'}</button>
+      </div>`).join('')
+    : `<div class="list-row"><div class="row-sub">No paired Bluetooth devices found yet. Tap <b>Pair / Manage Devices</b> to connect your smartphone.</div></div>`;
+
+  // Wi-Fi page
+  el('wifiStateBadge').textContent = wifi.connected ? 'CONNECTED' : (wifi.enabled ? 'ON · IDLE' : 'OFF');
+  el('wifiStateBadge').className = 'badge ' + (wifi.connected ? 'ok' : (wifi.enabled ? 'warn' : 'err'));
+  el('wifiSsidTitle').textContent = wifi.connected ? (wifi.ssid || 'Connected Wi-Fi') : (wifi.enabled ? 'Not Connected' : 'Wi-Fi Disabled');
+  el('wifiSsidSub').textContent = wifi.connected ? `Strong link · ${wifi.bars || 0}/4 signal bars` : 'Tap Wi-Fi Panel to connect to your phone hotspot';
+  el('wifiRssi').textContent = wifi.connected ? `${wifi.rssi} dBm (${wifi.bars}/4)` : '-- dBm';
+  el('wifiSpeed').textContent = wifi.connected && wifi.linkSpeed ? `${wifi.linkSpeed} Mbps` : '-- Mbps';
+  el('wifiFreq').textContent = wifi.connected && wifi.frequency ? `${(wifi.frequency / 1000).toFixed(1)} GHz` : '-- GHz';
+  el('wifiIp').textContent = wifi.ip || '--';
+
+  const nearby = wifi.nearby || [];
+  el('wifiCountBadge').textContent = `${nearby.length} found`;
+  el('wifiList').innerHTML = nearby.length
+    ? nearby.map(n => `<div class="list-row" style="cursor:pointer;" onclick="nativeCall('openWifiSettings')">
+        <div class="list-row-left">
+          <div class="row-icon" style="${n.ssid === wifi.ssid ? 'background:rgba(34,197,94,0.18);color:#22c55e;' : ''}">Wi</div>
+          <div><div class="row-title">${esc(n.ssid)}</div><div class="row-sub">${(n.freq/1000).toFixed(1)} GHz · ${n.rssi} dBm · ${n.secured ? 'Secured' : 'Open'}</div></div>
+        </div>
+        <span class="badge ${n.ssid === wifi.ssid ? 'ok' : ''}">${n.ssid === wifi.ssid ? 'Connected' : n.level + '/4 Bars'}</span>
+      </div>`).join('')
+    : `<div class="list-row"><div class="row-sub">Tap <b>Scan Networks</b> (requires Location permission on Android) or open <b>Wi-Fi Settings</b>.</div></div>`;
+
+  // Settings & Health Checklist
+  el('brightSlider').value = s.brightnessPct || 85;
+  el('brightLabel').textContent = `${s.brightnessPct || 85}%`;
+  const health = [
+    ['Wi-Fi Hardware', wifi.connected ? `Connected (${wifi.ssid})` : (wifi.enabled ? 'Enabled · Idle' : 'Turned Off'), wifi.connected ? 'ok' : (wifi.enabled ? 'warn' : 'err'), "nativeCall('toggleWifi')"],
+    ['Bluetooth Stack', bt.connected ? `Connected (${bt.connectedName})` : (bt.enabled ? 'Enabled · Ready' : 'Disabled'), bt.connected ? 'ok' : (bt.enabled ? 'warn' : 'err'), "nativeCall('openBluetoothSettings')"],
+    ['GPS / GNSS Chip', gps.hasFix ? `Locked (${gps.satsUsed}/${gps.satsTotal} sats)` : (gps.enabled ? 'Searching sky...' : 'Disabled'), gps.hasFix ? 'ok' : (gps.enabled ? 'warn' : 'err'), "nativeCall('openLocationSettings')"],
+    ['Location Permission', perms.location ? 'Granted (GPS + Wi-Fi SSID)' : 'Needed for GPS & Wi-Fi', perms.location ? 'ok' : 'warn', "nativeCall('requestPermissions')"],
+    ['Bluetooth Permission', perms.bluetooth ? 'Granted (Paired list active)' : 'Needed on Android 12+', perms.bluetooth ? 'ok' : 'warn', "nativeCall('requestPermissions')"],
+    ['Media Track Sync', perms.mediaListener ? 'Active (Spotify/YT Music)' : 'Optional · Tap to enable', perms.mediaListener ? 'ok' : 'accent', "nativeCall('openMediaListenerSettings')"]
+  ];
+  el('healthList').innerHTML = health.map(([t, sub, cls, act]) =>
+    `<div class="list-row" style="cursor:pointer;" onclick="${act}">
+      <div><div class="row-title">${t}</div><div class="row-sub">${esc(sub)}</div></div>
+      <span class="badge ${cls}">${cls === 'ok' ? 'OK' : (cls === 'warn' ? 'Check' : 'Tap')}</span>
+    </div>`
+  ).join('');
+  el('deviceInfoBox').textContent = isNative
+    ? `Ertiga Drive OS v1.0.0 · ${s.deviceModel} · Android ${s.androidVersion} (API ${s.sdkInt})`
+    : `Ertiga Drive OS v1.0.0 · Interactive Browser Preview (Install ErtigaHeadUnit.apk for live hardware)`;
+
+  drawMaps();
+}
+
+// ================= LIVE MAP / RADAR CANVAS =================
+function drawMaps() {
+  drawDashMap();
+  drawRadarMap();
+}
+
+function drawDashMap() {
+  const c = el('dashMapCanvas');
+  if (!c) return;
+  const r = c.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (c.width !== Math.round(r.width * dpr) || c.height !== Math.round(r.height * dpr)) {
+    c.width = Math.round(r.width * dpr);
+    c.height = Math.round(r.height * dpr);
+  }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = r.width, h = r.height;
+  const isDay = document.body.classList.contains('theme-day');
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#38bdf8';
+
+  ctx.fillStyle = isDay ? '#dbe6f2' : '#0a1220';
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle city road grid rotated gently with heading
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.54);
+  const rad = -((sysState.gps.bearing || 0) * Math.PI) / 180;
+  ctx.rotate(rad);
+  ctx.strokeStyle = isDay ? 'rgba(15,23,42,0.09)' : 'rgba(148,163,184,0.10)';
+  ctx.lineWidth = 1.5;
+  const step = 42;
+  for (let x = -w; x <= w; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, -h); ctx.lineTo(x, h); ctx.stroke();
+  }
+  for (let y = -h; y <= h; y += step) {
+    ctx.beginPath(); ctx.moveTo(-w, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+  // Major avenue
+  ctx.strokeStyle = isDay ? 'rgba(56,189,248,0.45)' : 'rgba(56,189,248,0.28)';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  ctx.lineTo(0, -18);
+  ctx.quadraticCurveTo(0, -90, 88, -140);
+  ctx.stroke();
+
+  // Route highlight line
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  ctx.lineTo(0, -18);
+  ctx.quadraticCurveTo(0, -90, 88, -140);
+  ctx.stroke();
+  ctx.restore();
+
+  // Vehicle navigation puck
+  const px = w * 0.5, py = h * 0.54;
+  ctx.beginPath();
+  ctx.arc(px, py, 24, 0, Math.PI * 2);
+  ctx.fillStyle = hexToRgba(accent, 0.22);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(px, py, 13, 0, Math.PI * 2);
+  ctx.fillStyle = '#07101f';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+  // Chevron arrow
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(px, py - 7);
+  ctx.lineTo(px + 5.5, py + 5);
+  ctx.lineTo(px, py + 2);
+  ctx.lineTo(px - 5.5, py + 5);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawRadarMap() {
+  const c = el('radarCanvas');
+  if (!c) return;
+  const r = c.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (c.width !== Math.round(r.width * dpr) || c.height !== Math.round(r.height * dpr)) {
+    c.width = Math.round(r.width * dpr);
+    c.height = Math.round(r.height * dpr);
+  }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = r.width, h = r.height;
+  const cx = w / 2, cy = h / 2;
+  const maxR = Math.min(w, h) * 0.42;
+  const isDay = document.body.classList.contains('theme-day');
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#38bdf8';
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = isDay ? '#e8f0fa' : '#08101e';
+  ctx.fillRect(0, 0, w, h);
+
+  // Concentric range rings
+  [0.33, 0.66, 1.0].forEach(f => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, maxR * f, 0, Math.PI * 2);
+    ctx.strokeStyle = isDay ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.18)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  });
+
+  // Crosshair
+  ctx.beginPath();
+  ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy);
+  ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR);
+  ctx.strokeStyle = isDay ? 'rgba(15,23,42,0.10)' : 'rgba(148,163,184,0.14)';
+  ctx.stroke();
+
+  // Cardinal labels
+  ctx.fillStyle = isDay ? '#334155' : '#94a3b8';
+  ctx.font = '700 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('N', cx, cy - maxR - 12);
+  ctx.fillText('S', cx, cy + maxR + 12);
+  ctx.fillText('E', cx + maxR + 14, cy);
+  ctx.fillText('W', cx - maxR - 14, cy);
+
+  // Heading wedge
+  const headRad = ((sysState.gps.bearing || 0) - 90) * Math.PI / 180;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, maxR * 0.85, headRad - 0.35, headRad + 0.35);
+  ctx.closePath();
+  ctx.fillStyle = hexToRgba(accent, 0.16);
+  ctx.fill();
+
+  // Breadcrumb trail
+  if (trackTrail.length > 1) {
+    ctx.beginPath();
+    trackTrail.forEach((pt, i) => {
+      const tx = cx + pt.x * maxR * 0.85;
+      const ty = cy + pt.y * maxR * 0.85;
+      if (i === 0) ctx.moveTo(tx, ty);
+      else ctx.lineTo(tx, ty);
+    });
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+
+  // Satellite dots visualization
+  const sats = Math.min(sysState.gps.satsTotal || 0, 16);
+  const used = sysState.gps.satsUsed || 0;
+  for (let i = 0; i < sats; i++) {
+    const a = (i / Math.max(1, sats)) * Math.PI * 2 + 0.4;
+    const rad = maxR * (0.35 + ((i * 29) % 55) / 100);
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, 4, 0, Math.PI * 2);
+    ctx.fillStyle = i < used ? '#22c55e' : '#f59e0b';
+    ctx.fill();
+  }
+
+  // Center Ertiga puck
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((sysState.gps.bearing || 0) * Math.PI / 180);
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.lineTo(10, 10);
+  ctx.lineTo(0, 5);
+  ctx.lineTo(-10, 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+// ================= APPS DRAWER =================
+function renderApps() {
+  const cats = ['All', 'Navigation', 'Media', 'Comms', 'Vehicle', 'System'];
+  el('appCatRow').innerHTML = cats.map(c =>
+    `<button class="seg-btn ${selectedAppCat === c ? 'active' : ''}" style="padding:5px 10px;font-size:11px;" onclick="selectAppCat('${c}')">${c}</button>`
+  ).join('');
+
+  const q = (el('appSearch').value || '').toLowerCase().trim();
+  const list = (isNative && nativeApps.length ? nativeApps : demoApps).filter(a => {
+    const catOk = selectedAppCat === 'All' || a.category === selectedAppCat;
+    const qOk = !q || a.label.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q);
+    return catOk && qOk;
+  });
+
+  el('appsGrid').innerHTML = list.length
+    ? list.map(a => {
+        const iconHtml = a.icon
+          ? `<img src="${a.icon}" alt="${esc(a.label)}" loading="lazy" />`
+          : `<div class="app-icon-fallback" style="background:${a.bg || '#334155'};">${esc(a.glyph || a.label.slice(0, 2).toUpperCase())}</div>`;
+        return `<button class="app-tile" onclick="openApp('${esc(a.packageName)}')">${iconHtml}<span class="app-name">${esc(a.label)}</span></button>`;
+      }).join('')
+    : `<div style="grid-column:1/-1;text-align:center;color:var(--text-dim);padding:24px;">No matching apps found</div>`;
+}
+
+// ================= ACTIONS =================
+function switchPage(page) {
+  currentPage = page;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const target = el('page-' + page);
+  if (target) target.classList.add('active');
+  document.querySelectorAll('.dock-btn').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-page') === page);
+  });
+  if (page === 'apps') renderApps();
+  if (page === 'nav' || page === 'home') requestAnimationFrame(drawMaps);
+}
+
+function selectGen(id) {
+  prefs.genId = id;
+  const g = getGen();
+  prefs.variantId = g.variants[0].id;
+  savePrefs();
+  renderCarEverywhere();
+  showToast(`Switched to Ertiga ${g.name}`);
+}
+
+function selectVariant(id) {
+  prefs.variantId = id;
+  savePrefs();
+  renderCarEverywhere();
+}
+
+function selectColor(id) {
+  prefs.colorId = id;
+  savePrefs();
+  updateThemeAndAccent();
+  renderCarEverywhere();
+  drawMaps();
+  showToast(`Paint: ${getColor().name}`);
+}
+
+function toggleSyncAccent(val) {
+  prefs.syncAccent = val;
+  savePrefs();
+  updateThemeAndAccent();
+  drawMaps();
+}
+
+function toggleUiMode() { setUiMode(prefs.uiMode === 'carplay' ? 'auto' : 'carplay'); }
+function setUiMode(mode) {
+  prefs.uiMode = mode;
+  savePrefs();
+  updateThemeAndAccent();
+  setTimeout(drawMaps, 60);
+  showToast(mode === 'carplay' ? 'Apple CarPlay layout active' : 'Android Auto Coolwalk layout active');
+}
+
+function cycleTheme() {
+  const order = ['night', 'day', 'auto'];
+  const next = order[(order.indexOf(prefs.themeMode) + 1) % order.length];
+  setThemeMode(next);
+}
+function setThemeMode(mode) {
+  prefs.themeMode = mode;
+  savePrefs();
+  updateThemeAndAccent();
+  drawMaps();
+}
+
+function setSpeedUnit(u) {
+  prefs.speedUnit = u;
+  savePrefs();
+  updateThemeAndAccent();
+  renderSystemState();
+}
+
+function setVolume(val) {
+  const v = Number(val);
+  sysState.audio.volumePct = v;
+  el('mediaVolLabel').textContent = `${v}%`;
+  el('topVolText').textContent = `${v}%`;
+  if (el('dashVolSlider')) el('dashVolSlider').value = v;
+  if (el('dashVolPct')) el('dashVolPct').textContent = `${v}%`;
+  if (el('volSlider')) el('volSlider').value = v;
+  nativeCall('setVolumePct', v);
+}
+
+function setBrightness(val) {
+  const v = Number(val);
+  sysState.brightnessPct = v;
+  el('brightLabel').textContent = `${v}%`;
+  nativeCall('setBrightnessPct', v);
+}
+
+function mediaPlayPause() {
+  if (isNative) {
+    window.ErtigaNative.mediaPlayPause();
+  } else {
+    sysState.audio.isPlaying = !sysState.audio.isPlaying;
+    renderSystemState();
+    showToast(sysState.audio.isPlaying ? 'Playing demo audio' : 'Paused');
+  }
+}
+function mediaNext() {
+  if (isNative) window.ErtigaNative.mediaNext();
+  else {
+    const tracks = [['Highway Cruising Mix', 'Ertiga Drive Playlist'], ['Night City Lo-Fi', 'Chill Drive Radio'], ['Bollywood Roadtrip', 'Long Drive Hits']];
+    const next = tracks[Math.floor(Math.random() * tracks.length)];
+    sysState.audio.title = next[0]; sysState.audio.artist = next[1]; sysState.audio.isPlaying = true;
+    renderSystemState();
+  }
+}
+function mediaPrev() {
+  if (isNative) window.ErtigaNative.mediaPrev();
+  else { sysState.audio.title = 'Classic Drive FM'; sysState.audio.artist = 'Retro Hits'; renderSystemState(); }
+}
+
+function resetTrip() {
+  trackTrail = [];
+  if (isNative) window.ErtigaNative.resetTrip();
+  else {
+    sysState.gps.tripDistanceKm = 0;
+    sysState.gps.tripMaxSpeedKmh = 0;
+    sysState.gps.tripAvgSpeedKmh = 0;
+    sysState.gps.tripElapsedSec = 0;
+    renderSystemState();
+    showToast('Trip odometer reset');
+  }
+}
+
+function launchNav(query) {
+  if (isNative) window.ErtigaNative.openNavigation(query || '');
+  else showToast(query ? `Opening Maps: ${query}` : 'Opening Google Maps on head unit');
+}
+
+function dialTap(ch) {
+  if (dialText.length >= 16) return;
+  dialText += ch;
+  el('dialDisplay').textContent = dialText || '+91';
+}
+function dialBackspace() {
+  dialText = dialText.slice(0, -1);
+  el('dialDisplay').textContent = dialText || '+91';
+}
+function clearDial() {
+  dialText = '';
+  el('dialDisplay').textContent = '+91';
+}
+function placeDialCall() {
+  if (!dialText) { showToast('Enter a phone number first'); return; }
+  nativeCall('dialNumber', dialText);
+}
+
+function selectAppCat(cat) { selectedAppCat = cat; renderApps(); }
+function refreshApps() {
+  if (isNative) { window.ErtigaNative.refreshApps(); showToast('Refreshing installed apps...'); }
+  else { renderApps(); showToast('Demo apps refreshed'); }
+}
+function openApp(pkg) {
+  if (isNative) window.ErtigaNative.launchApp(pkg);
+  else {
+    if (['garage', 'wifi', 'phone', 'settings', 'nav', 'media'].includes(pkg)) switchPage(pkg);
+    else showToast(`Launching ${pkg} on Android head unit`);
+  }
+}
+
+function toggleDemoDrive() {
+  demoDriveActive = !demoDriveActive;
+  el('btnSimDrive').textContent = demoDriveActive ? 'Stop Sim' : 'Simulate Drive';
+  if (demoDriveActive) {
+    demoTimer = setInterval(() => {
+      demoAngle += 0.16;
+      const spd = Math.round(42 + Math.sin(demoAngle) * 18);
+      sysState.gps.speedKmh = spd;
+      sysState.gps.bearing = Math.round((sysState.gps.bearing + 7) % 360);
+      sysState.gps.tripDistanceKm = +(sysState.gps.tripDistanceKm + spd / 3600).toFixed(2);
+      sysState.gps.tripMaxSpeedKmh = Math.max(sysState.gps.tripMaxSpeedKmh, spd);
+      sysState.gps.tripElapsedSec += 1;
+      trackTrail.push({ x: Math.cos(demoAngle) * 0.52, y: Math.sin(demoAngle * 0.7) * 0.45 });
+      if (trackTrail.length > 40) trackTrail.shift();
+      renderSystemState();
+    }, 600);
+  } else if (demoTimer) {
+    clearInterval(demoTimer);
+    demoTimer = null;
+    sysState.gps.speedKmh = 0;
+    renderSystemState();
+  }
+}
+
+function nativeCall(method, arg) {
+  if (isNative && typeof window.ErtigaNative[method] === 'function') {
+    try {
+      if (arg !== undefined) window.ErtigaNative[method](arg);
+      else window.ErtigaNative[method]();
+      return;
+    } catch (e) {}
+  }
+  // Safe preview feedback
+  if (method === 'toggleWifi') {
+    sysState.wifi.enabled = !sysState.wifi.enabled;
+    sysState.wifi.connected = sysState.wifi.enabled;
+    renderSystemState();
+    showToast(sysState.wifi.enabled ? 'Wi-Fi Connected (Preview)' : 'Wi-Fi Off (Preview)');
+  } else if (method === 'toggleBluetooth') {
+    sysState.bluetooth.enabled = !sysState.bluetooth.enabled;
+    sysState.bluetooth.connected = sysState.bluetooth.enabled;
+    renderSystemState();
+    showToast(sysState.bluetooth.enabled ? 'Bluetooth Connected (Preview)' : 'Bluetooth Off (Preview)');
+  } else if (method === 'toggleMute') {
+    sysState.audio.volumePct = sysState.audio.volumePct > 0 ? 0 : 65;
+    renderSystemState();
+  } else if (method === 'dialNumber') {
+    showToast(`Dialing ${arg || 'number'} via Bluetooth Hands-Free`);
+  } else {
+    showToast(`Native action: ${method} (works on Android APK)`);
+  }
+}
+
+// Native Android callbacks
+window.__onNativeState = function(state) {
+  if (!state) return;
+  sysState = state;
+  if (state.gps && state.gps.hasFix) {
+    const rad = ((state.gps.bearing || 0) * Math.PI) / 180;
+    if (state.gps.speedKmh > 3) {
+      trackTrail.push({ x: Math.sin(rad) * 0.45, y: -Math.cos(rad) * 0.45 });
+      if (trackTrail.length > 35) trackTrail.shift();
+    }
+  }
+  renderSystemState();
+};
+
+window.__onNativeApps = function(apps) {
+  if (Array.isArray(apps)) {
+    nativeApps = apps;
+    if (currentPage === 'apps') renderApps();
+  }
+};
+
+window.__onBackPressed = function() {
+  if (currentPage !== 'home') switchPage('home');
+};
+
+// ================= CLOCK & HELPERS =================
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  el('dockTime').textContent = `${h}:${m}`;
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  el('dockDate').textContent = `${days[now.getDay()]} ${now.getDate()}`;
+  if (prefs.themeMode === 'auto') updateThemeAndAccent();
+}
+
+function el(id) { return document.getElementById(id); }
+function toggleClass(id, cls, on) { const x = el(id); if (x) x.classList.toggle(cls, !!on); }
+function esc(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+function hexToRgba(hex, a) {
+  const h = (hex || '#38bdf8').replace('#', '');
+  const r = parseInt(h.slice(0,2), 16) || 56;
+  const g = parseInt(h.slice(2,4), 16) || 189;
+  const b = parseInt(h.slice(4,6), 16) || 248;
+  return `rgba(${r},${g},${b},${a})`;
+}
+function degToCompass(deg) {
+  const dirs = ['N','NE','E','SE','S','SW','W','NW'];
+  return dirs[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+}
+function formatDuration(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(rem).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(rem).padStart(2,'0')}`;
+}
+let toastTimer = null;
+function showToast(msg) {
+  const t = el('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ================= BOOT =================
+window.addEventListener('resize', drawMaps);
+updateClock();
+setInterval(updateClock, 15000);
+updateThemeAndAccent();
+renderCarEverywhere();
+renderSystemState();
+renderApps();
+
+if (isNative) {
+  try {
+    const initial = JSON.parse(window.ErtigaNative.getState());
+    if (initial) window.__onNativeState(initial);
+  } catch (e) {}
+}
+</script>
+</body>
+</html>
